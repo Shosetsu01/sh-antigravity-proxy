@@ -59,7 +59,7 @@ Hysteria update checks are disabled in the bundled client and newly installed VP
 
 ## Checking for updates
 
-Install 1.11.0 manually if upgrading from 1.10.0 or earlier. Then use **Дополнительно** → **Проверить сейчас** (Check now), or enable **Проверять обновления при запуске** (Check at launch). Checks are off by default. GitHub sees the IP of the Mac’s connection outside the editor tunnel. The launcher sends no VPS credentials, settings or statistics.
+On 1.10.0 or earlier, install the latest DMG manually. In 1.11.0, use **Дополнительно** → **Проверить сейчас** (Check now). Starting with 1.11.1, the launcher checks for updates at launch by default. To opt out, turn off **Дополнительно** → **Проверять обновления при запуске** (Check at launch). Updates respect your saved preference. GitHub sees the IP of the Mac’s connection outside the editor tunnel. The launcher sends no VPS credentials, settings or statistics.
 
 When a release is available, choose **Обновить** (Update) or **Позже** (Later) at the bottom of the window. End the session and disconnect the proxy first. Update downloads, verifies, replaces and relaunches the app. macOS may ask for write access. Move the app to Applications before updating.
 

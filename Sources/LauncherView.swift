@@ -11,7 +11,7 @@ struct LauncherView: View {
     }
 
     @Bindable var model: LauncherModel
-    @AppStorage("checkGitHubAtLaunch") private var checkAtLaunch = false
+    @AppStorage("checkGitHubAtLaunch") private var checkAtLaunch = true
     @StateObject private var updates = ReleaseCheck()
     @State private var choosingKey = false
     @State private var editingBypassHosts = false

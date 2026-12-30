@@ -129,6 +129,14 @@ report_profile() {
 if [[ -e $root || -L $root || -e $unit_file || -L $unit_file || -e $unit_link || -L $unit_link ]]; then
     [[ -d $root && ! -L $root && $(stat -c '%u:%a' -- "$root") == 0:755 ]] || fail conflict
     for file in "${tracked[@]}"; do owned_file "$file" || fail conflict; done
+    private_files=(credential "$config")
+    if [[ $kind == hysteria ]]; then private_files+=(server.key); fi
+    for file in "${private_files[@]}"; do
+        case $(stat -c '%a' -- "$root/$file") in
+            400|600) ;;
+            *) fail conflict ;;
+        esac
+    done
     if [[ -e $unit_link || -L $unit_link ]]; then
         [[ -L $unit_link && $(readlink -- "$unit_link") == "$unit_file" ]] || fail conflict
     fi

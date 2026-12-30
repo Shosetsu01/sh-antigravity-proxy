@@ -8,7 +8,10 @@ struct ProxyTransportTests {
             exit(ManagedTransport.supervise(arguments: Array(input.dropFirst())))
         }
         if input.first == "transport-owner" { try TransportLifecycleChecks.owner() }
-        if input.isEmpty { try TransportLifecycleChecks.run() }
+        if input.isEmpty {
+            try await TransportLifecycleChecks.run()
+            try ReleaseChecks.run()
+        }
         if input.first == "layout-checks" { try LauncherLayoutChecks.run(); return }
         if let action = input.first, try await RoutingProxyChecks.runAction(action) { return }
         if let action = input.first, try await SessionChecks.runAction(action) { return }

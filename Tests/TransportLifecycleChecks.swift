@@ -16,7 +16,11 @@ enum TransportLifecycleChecks {
         withExtendedLifetime(transport) { _exit(EXIT_SUCCESS) }
     }
 
-    static func run() throws {
+    static func run() async throws {
+        let listener = try await RoutingProxy.start(upstreamPort: 1080, bypassHosts: [], meter: ConnectionMeter())
+        defer { listener.stop() }
+        let occupied = try fixture()
+        precondition(!occupied.stop(port: listener.port), "An occupied port must not count as a clean shutdown")
         let transport = try fixture()
         precondition(transport.isAlive)
         precondition(transport.stop())

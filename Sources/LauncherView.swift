@@ -11,6 +11,8 @@ struct LauncherView: View {
     }
 
     @Bindable var model: LauncherModel
+    @AppStorage("checkGitHubAtLaunch") private var checkAtLaunch = false
+    @State private var updates = ReleaseCheck()
     @State private var choosingKey = false
     @State private var editingBypassHosts = false
     @State private var showingConnectionSettings = true
@@ -35,12 +37,21 @@ struct LauncherView: View {
                     }
             }
             Divider()
+            if let release = updates.available {
+                HStack {
+                    Text("Доступна версия \(release.version)")
+                    Spacer()
+                    Link("Скачать DMG", destination: release.url)
+                    Button("Позже") { updates.available = nil }
+                }.font(.callout).padding(.horizontal, 16).padding(.top, 8)
+            }
             actionBar
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
         }
         .frame(minWidth: 340, minHeight: 300)
         .background(FieldFocusDismissal())
+        .task { if checkAtLaunch { await updates.check() } }
         .onAppear {
             model.refreshStatus()
             editingBypassHosts = model.bypassHosts == nil
@@ -305,6 +316,16 @@ struct LauncherView: View {
                 bypassSettings
                 Divider()
                 RouteDiagnosticsView(model: model)
+                Divider()
+                Toggle("Проверять обновления при запуске", isOn: $checkAtLaunch)
+                Text("Запрос идёт с Mac на GitHub вне туннеля редактора. GitHub увидит IP подключения. Установка вручную.")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Button("Проверить сейчас") { Task { await updates.check() } }
+                        .disabled(updates.busy)
+                    if updates.busy { ProgressView().controlSize(.small) }
+                    else { Text(updates.status).font(.caption) }
+                }
             }
         }
         .accessibilityIdentifier("advanced-settings")
@@ -417,6 +438,13 @@ struct LauncherView: View {
     }
 
     @ViewBuilder private var feedback: some View {
+        if let warning = model.cleanupWarning {
+            HStack(alignment: .top) {
+                Label(warning, systemImage: "exclamationmark.triangle")
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Скрыть") { model.cleanupWarning = nil }
+            }.font(.callout)
+        }
         if !model.notice.isEmpty {
             Text(model.notice)
                 .font(.callout)

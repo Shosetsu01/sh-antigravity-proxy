@@ -10,7 +10,13 @@ cat > "$sandbox/mock" <<'MOCK'
 flock() { :; }
 xz() { :; }
 uname() { echo x86_64; }
-stat() { if [[ $2 == %u:%a ]]; then echo 0:755; else echo 0:1; fi; }
+stat() {
+    case $2 in
+        %u:%a) echo 0:755 ;;
+        %a) if [[ -e "$sandbox/wide-${4##*/}" ]]; then echo 644; else echo 600; fi ;;
+        *) echo 0:1 ;;
+    esac
+}
 curl() { printf 'binary' > "$work/asset"; }
 tar() { if [[ $1 == -tJf ]]; then echo ssserver; else printf 'binary'; fi; }
 sha256sum() {
@@ -66,6 +72,12 @@ for kind in hysteria shadowsocks; do
     fi
     [[ -s $root/manifest.sha256 ]]
     setup | grep 'AG_STAGE existing' >/dev/null
+    for file in credential server.key server.json server.yaml; do
+        [[ -e "$root/$file" ]] || continue
+        touch "$sandbox/wide-$file"
+        blocked setup
+        rm "$sandbox/wide-$file"
+    done
     for file in "$root"/* "$unit"; do
         cp "$file" "$sandbox/original"
         echo edit >> "$file"

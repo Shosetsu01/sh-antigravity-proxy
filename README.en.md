@@ -1,0 +1,145 @@
+[Русский](README.md) · **English**
+
+# SH Antigravity Proxy
+
+[Author · @Shosetsu01](https://github.com/Shosetsu01) · [MIT](LICENSE) · macOS 14+ · Apple Silicon · Swift 6
+
+**Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
+
+**[Download DMG 1.10.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.10.0/Antigravity-Proxy-1.10.0.dmg)** · [SHA-256 checksum](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.10.0/Antigravity-Proxy-1.10.0.dmg.sha256) · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+
+> The interface is in Russian. This guide pairs Russian button labels with their English meanings. The app is ad-hoc signed and has not been notarized by Apple. Gatekeeper may block it. If that happens, you can review the source and [build the app locally](#building-from-source).
+
+## Installation
+
+Download the DMG and checksum file to the same folder. Open Terminal in that folder and run
+
+```sh
+shasum -a 256 -c Antigravity-Proxy-1.10.0.dmg.sha256
+```
+
+Look for `Antigravity-Proxy-1.10.0.dmg: OK`. If verification fails, leave the image unopened. The checksum confirms that your file matches the published digest. Check the download source as well.
+
+Quit the editor and any older launcher. Open the DMG and drag **Antigravity Proxy** into Applications. When upgrading, [select your backup routes again](#upgrading-to-1100).
+
+## Quick start
+
+1. Install [Antigravity](https://antigravity.google/download) in Applications and quit it completely.
+2. Open **Antigravity Proxy** from Applications.
+3. Choose a connection below. For password-based SSH, enter your VPS address, port, username and password. On first connection, compare the host key fingerprint with the one in your provider’s console.
+4. Click **Подключить прокси** (Connect proxy). Once the route passes verification, click **Запустить через прокси** (Launch through proxy).
+5. When finished, save your work, click **Закрыть Antigravity** (Quit Antigravity), then **Отключить прокси** (Disconnect proxy).
+
+| Connection | What you need |
+| --- | --- |
+| SSH with password | An SSH server that allows TCP forwarding. The launcher creates a local SOCKS5 proxy and ignores your personal SSH configuration in this mode. |
+| SSH with key or profile | A verified host key and an OpenSSH profile or key. Review the rules in your SSH configuration. |
+| Local SOCKS5 | The port of a proxy already running on `127.0.0.1`. You manage its lifecycle. |
+| Shadowsocks or Hysteria 2 | A connection link or SSH access to Ubuntu for the setup wizard. Both clients are bundled. |
+
+## Routing and privacy
+
+```text
+Antigravity and commands that honor proxy settings
+    └── local port on 127.0.0.1 · SOCKS5 / CONNECT
+        ├── bypass list → Mac network
+        └── selected transport → your server → destination
+```
+
+- You choose the server. There is no shared project gateway or launcher account. You can inspect the complete script before making any VPS changes.
+- The launcher keeps traffic counters in memory. It does not record browsing history, request bodies or audio, or decrypt TLS. Saved secrets go into Keychain. Addresses, usernames, key paths and bypass rules stay in your Mac user preferences.
+- On detecting a failure, the launcher closes active router connections and pauses the tracked session. It can switch transports on the same local port after verification. A failed route never triggers direct fallback.
+- The source, setup and removal scripts, tests and version history are public. Contributions and bug reports are welcome. Keep configurations, server addresses, passwords, keys and connection links out of public issues.
+
+## Upgrading to 1.10.0
+
+Quit the editor and old launcher first. Saved profiles remain available. In **Дополнительно** (Advanced), select the backup order again. Earlier versions stored only protocol names. The new queue also tracks addresses. If an address is hidden, click **Показать адрес из Связки ключей** (Show address from Keychain). Review the queue after changing an endpoint.
+
+Hysteria update checks are disabled in the bundled client and newly installed VPS services. Updating the Mac app leaves existing servers unchanged. You can keep using a running legacy service and retrieve its profile again. Before the wizard can remove a legacy service or start a stopped one, [review and migrate its files](docs/legacy-vps.en.md).
+
+## Checking for updates
+
+Under **Дополнительно** (Advanced), click **Проверить сейчас** (Check now) or enable **Проверять обновления при запуске** (Check at launch). Checks are off by default. The Mac contacts `api.github.com` outside the editor tunnel, exposing its connection IP to GitHub. The launcher sends no VPS credentials, settings or statistics.
+
+When a newer stable release has a DMG, **Скачать DMG** (Download DMG) appears at the bottom of the window. It opens the GitHub download in your browser. Verify the checksum from that release and install manually after ending your session. Checking for updates leaves the running app and tunnel intact.
+
+## Setting up your VPS
+
+The wizard supports Ubuntu 22.04 and 24.04 with systemd on x86_64 or ARM64. Use root or an account with passwordless sudo. The installer verifies the server download checksum and creates a dedicated service. Allow the chosen port in your VPS and hosting provider firewalls yourself. The defaults are **28388/TCP** for Shadowsocks and **24443/UDP** for Hysteria 2.
+
+1. Choose Shadowsocks or Hysteria 2 and click **Настроить на VPS…** (Set up on VPS). From the SSH form, use **Резерв на VPS** (VPS backup) to configure a backup transport.
+2. Enter SSH details or select a profile. Click **Показать скрипт** (Show script), review the target, port and script, then confirm execution.
+3. Follow the server checks, download, service startup and route test from your Mac. The launcher replaces the profile only after the route passes and Keychain saves the credentials. If the test fails, the installed service stays on the VPS. Fix the issue and repeat setup with the same port to verify and reuse that service.
+
+To import an existing connection, expand **У меня есть ссылка** (I have a link). Supported formats include `ss://` without plugins and `hysteria2://` or `hy2://` with a trusted certificate or its SHA-256 fingerprint. For **Локальный SOCKS5** (Local SOCKS5), enter the port on `127.0.0.1`.
+
+## Removing a VPS service
+
+**Забыть профиль…** (Forget profile) removes only the local profile and its backup entry. The service keeps running and its key remains valid. To remove the service, do so before forgetting the profile.
+
+Disconnect the proxy, then click **Удалить с VPS…** (Remove from VPS) for the configured Shadowsocks or Hysteria 2 service. Review the SSH address, port and script before confirming. The script handles launcher-managed installations only. It checks the ownership marker, systemd unit and directory contents and stops on conflicts. Once the server confirms removal, the launcher clears the saved profile and backup entry. Firewall rules, SSH settings and other services remain intact.
+
+## Connection statistics
+
+The top of the window shows uploaded and downloaded data in decimal MB (1 MB = 1,000,000 bytes), elapsed connection time and, for SSH, confirmed connections. Counters track payload in both directions after proxy negotiation. Direct destinations, health checks and SSH/SOCKS headers are excluded.
+
+Quitting the editor preserves the current totals. On disconnect or interruption, counters freeze until the next successful connection resets them. Statistics live in memory. In narrow windows, counters wrap onto two rows and the form scrolls while controls stay at the bottom.
+
+## Bypass rules
+
+Edit **Адреса без прокси** (Addresses to bypass) and relaunch Antigravity through the launcher. For example, `*.work.example` sends `work.example`, `git.work.example` and `a.b.work.example` directly through the Mac. The proxy still handles `notwork.example`. You can mix domain suffixes, individual hosts and IP addresses. Loopback is already included.
+
+The launcher supplies bypass rules to the browser and sets `NO_PROXY` and `no_proxy` for child commands. The local router also applies the list. Even if a command clears `no_proxy` and uses the proxy, matching hosts still use your Mac’s DNS and network routes, including your work VPN. Antigravity sandbox restrictions still apply. Matching varies by tool. For example, curl may include subdomains even without a wildcard.
+
+Rules covering known sign-in, Antigravity API or health-check hosts are blocked. If launching becomes unavailable after upgrading, check broad entries such as `*.googleapis.com`.
+
+The local port accepts SOCKS5 and HTTP/1.1 CONNECT tunnels to hostnames on port 443 for gRPC clients. A tunnel opens only after the selected route connects. TLS stays end to end. System location and account region stay unchanged.
+
+## Connection loss and shutdown
+
+The launcher verifies the route before declaring it ready. About every 10 seconds, it sends a credential-free HTTPS HEAD request through the proxy to `connectivitycheck.gstatic.com/generate_204`. It expects HTTP 204 without redirects. Two consecutive failures trigger interruption handling. SSH process termination is monitored separately.
+
+Under **Дополнительно → Диагностика маршрута** (Advanced → Route diagnostics), you can specify your own domain with a trusted TLS certificate and a 204 response to `HEAD /generate_204`. This check tests connectivity only. It cannot confirm your country or the availability of individual APIs. The loopback listener accepts up to 512 concurrent sessions. Other local processes that know the port can also use it and contribute to the counters.
+
+On interruption, the router closes connections and the launcher pauses the editor it started and tracked child processes. The window shows the cause and latest error.
+
+In **Дополнительно** (Advanced), enable automatic reconnection, choose 5, 10 or 15 attempts per route and select up to two backups. For SOCKS5 over SSH, first configure Shadowsocks or Hysteria 2 as a backup. The launcher tries the primary route, then each backup in order, waiting 2–15 seconds between attempts. If a route requires input, such as a changed SSH host key, the launcher immediately moves to the next route. The session resumes only after verification.
+
+A notification appears when recovery options run out, or immediately if retries and backups are disabled. **Остановить попытки** (Stop retrying) returns control to you. Retries may reuse a password in session memory. Persistent storage is a separate choice.
+
+The launcher disables its close button and ⌘Q while a session is open. **Закрыть Antigravity** (Quit Antigravity) requests a normal quit so the editor can prompt you to save. For a paused session, reconnect or confirm a forced quit, which can discard unsaved work.
+
+**Scope of protection.** Apps that ignore proxy settings may open direct sockets even before a failure is detected. Independently launched apps and children that detach before tracking begins are outside the launcher’s control. Blocking such connections system-wide requires a macOS network filter.
+
+## Microphone
+
+When you first use dictation or voice mode, macOS may request microphone access for Antigravity Proxy because it launched the editor. Manage access in System Settings → Privacy & Security → Microphone. Antigravity handles audio capture.
+
+## Building from source
+
+Use the full Xcode installation with Icon Composer support. On first build, the script downloads official clients from GitHub and verifies pinned SHA-256 digests. Both clients ship in the Apple Silicon DMG. Run either command from the repository root.
+
+- `./build.sh` builds and verifies `dist/Antigravity-Proxy.dmg`.
+- `./build.sh --install` also installs or updates `Antigravity Proxy.app` in `/Applications`. Reopen the launcher to use the new build. Set `ANTIGRAVITY_PROXY_INSTALL_DIR` to test installation in another existing directory.
+
+Application sources are in `Sources/`. Open `Resources/AppIcon.icon` in Icon Composer. For a new release, update `CFBundleShortVersionString` and increment `CFBundleVersion` in `Resources/Info.plist`. Local builds reuse the same DMG filename. After an ad-hoc rebuild, macOS may prompt again for permission to read saved Keychain credentials.
+
+## Tests
+
+The build runs Swift routing and connection counter checks and verifies the app signature and DMG integrity.
+
+- After building, run `python3 Tests/test_proxy_transport.py` for routing, interruption, child process suspension, reconnection and shutdown. Add `--chromium` for domain tests in a temporary Chrome profile, `--ssh` for real SSH process failure against a local server with temporary keys, or `--layout` for narrow and standard windows in a macOS desktop session.
+- After installation, run `python3 Tests/test_bundle.py "/Applications/Antigravity Proxy.app"` for SOCKS5 startup, process cleanup and a temporary local Hysteria server.
+- Run `bash Tests/test_vps_scripts.sh` for server tests with simulated services, downloads and sockets. Use a separate Ubuntu test machine for live installation checks.
+
+## Trust and distribution
+
+Set `SIGNING_IDENTITY` to a Developer ID Application certificate name for distribution signing. Optionally set `NOTARY_PROFILE` to a Keychain profile to submit the signed image to Apple for notarization.
+
+The launcher verifies the Google app signature and identifier. It leaves system DNS, certificates and Antigravity files unchanged. Choose trusted SSH hosts and external proxies. Build and deployment scripts verify SHA-256 digests for GitHub downloads. You are responsible for keeping server software up to date.
+
+## License
+
+The project source is available under the [MIT license](LICENSE). The app bundles [shadowsocks-rust 1.25.0](https://github.com/shadowsocks/shadowsocks-rust/releases/tag/v1.25.0) and [Hysteria 2.14.0](https://github.com/HyNetworks/hysteria/releases/tag/app/v2.14.0). See [third-party licenses](Resources/ThirdParty).
+
+This is an independent community project. Google distributes Antigravity separately. Names and trademarks belong to their respective owners. The launcher does not change account entitlements or service terms.

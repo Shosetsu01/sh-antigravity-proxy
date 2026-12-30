@@ -134,6 +134,7 @@ final class LauncherModel {
         didSet { defaults.set(bypassHostsText, forKey: Self.bypassHostsKey) }
     }
     var notice = ""
+    var cleanupWarning: String?
     var autoReconnectEnabled: Bool {
         didSet {
             defaults.set(autoReconnectEnabled, forKey: Self.autoReconnectKey)
@@ -822,6 +823,7 @@ final class LauncherModel {
         guard !keepsLauncherOpen, !isBusy else { return }
         stopOwnedProxy()
         connectionError = nil
+        guard cleanupWarning == nil else { notice = ""; return }
         notice = mode == .local ? "Подключение к внешнему SOCKS5 отключено." : "Прокси остановлен."
     }
 
@@ -965,7 +967,7 @@ final class LauncherModel {
         sshTraffic = nil
         embeddedProxy = nil
         if let owned, !owned.stop(port: proxyPort) {
-            notice = "Не удалось подтвердить остановку транспорта или удаление его настроек."
+            cleanupWarning = "Не удалось подтвердить остановку предыдущего транспорта или удаление его настроек. Проверь процессы и локальный порт."
         }
         proxyPort = nil
         activeMode = nil

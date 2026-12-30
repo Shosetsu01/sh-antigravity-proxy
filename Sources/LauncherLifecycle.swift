@@ -1,4 +1,5 @@
 import AppKit
+import Network
 import SwiftUI
 import UserNotifications
 
@@ -6,12 +7,39 @@ import UserNotifications
 final class LauncherLifecycle: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     static let lossCategory = "proxy-loss"
     private static let reconnectAction = "reconnect-proxy"
-    weak var model: LauncherModel?
+    private var networkAvailable = true
+    weak var model: LauncherModel? {
+        didSet {
+            if let model, model.networkAvailable != networkAvailable {
+                model.networkDidChange(available: networkAvailable)
+            }
+        }
+    }
+    var openLauncher: (() -> Void)?
+    private let pathMonitor = NWPathMonitor()
+
+    func showLauncher() {
+        openLauncher?()
+        NSApp.activate()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showLauncher()
+        return false
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let center = UNUserNotificationCenter.current()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(didWake),
                                                           name: NSWorkspace.didWakeNotification, object: nil)
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let available = path.status != .unsatisfied
+            Task { @MainActor in
+                self?.networkAvailable = available
+                self?.model?.networkDidChange(available: available)
+            }
+        }
+        pathMonitor.start(queue: DispatchQueue(label: "launcher.network-path"))
         center.delegate = self
         Self.registerNotificationActions()
     }
@@ -34,8 +62,7 @@ final class LauncherLifecycle: NSObject, NSApplicationDelegate, UNUserNotificati
 
     private func handleNotification(_ action: String) async {
         guard let model, model.interruption != nil else { return }
-        NSApp.activate()
-        NSApp.windows.first(where: \.canBecomeMain)?.makeKeyAndOrderFront(nil)
+        showLauncher()
         if action == Self.reconnectAction {
             if model.canConnect(password: "") { await model.connect() }
             else if !model.isBusy { model.notice = tr("Проверь данные подключения и нажми «Переподключить».", "Check your connection details and click Reconnect.") }
@@ -45,14 +72,14 @@ final class LauncherLifecycle: NSObject, NSApplicationDelegate, UNUserNotificati
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let model, model.keepsLauncherOpen || model.isInstalling else { return .terminateNow }
         model.notice = model.isInstalling ? tr("Дождись завершения настройки сервера.", "Wait for server setup to finish.") : tr("Сначала закрой Antigravity кнопкой в этом окне.", "First close Antigravity using the button in this window.")
-        sender.activate()
-        sender.windows.first(where: \.canBecomeMain)?.makeKeyAndOrderFront(nil)
+        showLauncher()
         return .terminateCancel
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationWillTerminate(_ notification: Notification) {
+        pathMonitor.cancel()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         model?.cancelReconnect()
         model?.stopOwnedProxy()

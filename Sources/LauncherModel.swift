@@ -844,6 +844,16 @@ final class LauncherModel {
         notice = mode == .local ? tr("Подключение к внешнему SOCKS5 отключено.", "Disconnected from the external SOCKS5 proxy.") : tr("Прокси остановлен.", "Proxy stopped.")
     }
 
+    private(set) var networkAvailable = true
+    private var networkLossCount = 0
+    var waitingForNetwork: Bool { !networkAvailable && reconnectProgress != nil }
+
+    func networkDidChange(available: Bool) {
+        if networkAvailable && !available { networkLossCount += 1 }
+        networkAvailable = available
+        scheduleWakeCheck()
+    }
+
     func scheduleWakeCheck() {
         if proxyPort != nil { nextHealthCheck = .now }
     }
@@ -918,19 +928,26 @@ final class LauncherModel {
         do {
             for (index, route) in routes.enumerated() {
                 let firstAttempt = index == 0 ? startingAt : 1
-                for attempt in firstAttempt...limit {
+                var attempt = firstAttempt
+                while attempt <= limit {
                     reconnectProgress = .init(attempt: attempt, limit: limit, mode: route)
                     connectionPhase = index > 0 && attempt == 1
                         ? tr("Перехожу на резерв — \(route.title)…", "Switching to fallback via \(route.title)…")
                         : tr("Жду перед следующей попыткой…", "Waiting to retry…")
-                    try await Task.sleep(for: retryDelay(attempt))
-                    while isBusy || isUpdatingPasswordStorage { try await Task.sleep(for: .milliseconds(100)) }
+                    if networkAvailable { try await Task.sleep(for: retryDelay(attempt)) }
+                    while !networkAvailable || isBusy || isUpdatingPasswordStorage {
+                        try await Task.sleep(for: .milliseconds(networkAvailable ? 100 : 500))
+                    }
                     try Task.checkCancellation()
+                    let lossesBeforeAttempt = networkLossCount
                     do {
                         try await connectOnce(using: route, password: password, automatic: true)
                         return
                     } catch {
                         try Task.checkCancellation()
+                        if networkLossCount != lossesBeforeAttempt && (error as? SSHFailure)?.requiresUser != true {
+                            continue
+                        }
                         let detail = "\(route.title) — \(error.localizedDescription)"
                         connectionError = detail
                         if let failure = error as? SSHFailure, failure.requiresUser {
@@ -940,6 +957,7 @@ final class LauncherModel {
                         if attempt == limit {
                             exhausted.append(tr("Исчерпано \(limit) попыток. \(detail)", "All \(limit) attempts failed. \(detail)"))
                         }
+                        attempt += 1
                     }
                 }
             }

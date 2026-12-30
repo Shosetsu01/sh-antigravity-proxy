@@ -12,7 +12,7 @@ struct LauncherView: View {
 
     @Bindable var model: LauncherModel
     @AppStorage("checkGitHubAtLaunch") private var checkAtLaunch = true
-    @StateObject private var updates = ReleaseCheck()
+    @ObservedObject var updates: ReleaseCheck
     @State private var choosingKey = false
     @State private var editingBypassHosts = false
     @State private var showingConnectionSettings = true
@@ -21,8 +21,6 @@ struct LauncherView: View {
     @State private var reserveSetupRequest = 0
     @State private var showingReserveHelp = false
     @State private var forgetting: ManagedProxyKind?
-    @State private var confirmForceClose = false
-    private let downloadURL = URL(string: "https://antigravity.google/download")!
     private let authorURL = URL(string: "https://github.com/Shosetsu01")!
 
     var body: some View {
@@ -59,14 +57,14 @@ struct LauncherView: View {
                     Text(updates.status).font(.caption).lineLimit(3).help(updates.status)
                 }.padding(.horizontal, 16).padding(.top, 8)
             }
-            actionBar
+            LauncherActions(model: model)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
         }
         .frame(minWidth: 340, minHeight: 300)
         .background(FieldFocusDismissal())
         .disabled(updates.installing)
-        .task { if checkAtLaunch && Bundle.main.bundleURL.pathExtension == "app" { updates.check() } }
+        .task { if checkAtLaunch && Bundle.main.bundleURL.pathExtension == "app" { updates.checkAtStartup() } }
         .onAppear {
             model.refreshStatus()
             editingBypassHosts = model.bypassHosts == nil
@@ -479,7 +477,14 @@ struct LauncherView: View {
         }
     }
 
-    private var actionBar: some View {
+}
+
+struct LauncherActions: View {
+    let model: LauncherModel
+    @State private var confirmForceClose = false
+    private let downloadURL = URL(string: "https://antigravity.google/download")!
+
+    var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 secondaryAction.fixedSize()

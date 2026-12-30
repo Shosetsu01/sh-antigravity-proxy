@@ -64,16 +64,19 @@ private enum SSHPasswordPrompt {
 struct ProxyLauncherApp: App {
     @NSApplicationDelegateAdaptor(LauncherLifecycle.self) private var lifecycle
     @State private var model = LauncherModel()
+    @StateObject private var updates = ReleaseCheck()
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
         Window("Antigravity Proxy", id: "launcher") {
-            LauncherView(model: model)
+            LauncherView(model: model, updates: updates)
                 .environment(\.locale, AppLanguage.shared.locale)
                 .onChange(of: AppLanguage.shared.selection) { _, _ in
                     LauncherLifecycle.registerNotificationActions()
                 }
-                .modifier(LauncherDismissBehavior(locked: model.keepsLauncherOpen || model.isInstalling))
+                .modifier(LauncherDismissBehavior(locked: model.isInstalling || updates.installing))
                 .onAppear {
+                    lifecycle.openLauncher = { [openWindow] in openWindow(id: "launcher") }
                     lifecycle.model = model
                     model.startMonitoring()
                 }
@@ -81,5 +84,13 @@ struct ProxyLauncherApp: App {
         .defaultPosition(.center)
         .defaultSize(width: 480, height: 510)
         .windowResizability(.contentMinSize)
+
+        MenuBarExtra("Antigravity Proxy", systemImage: model.menuSymbol) {
+            LauncherMenu(model: model, updates: updates) {
+                lifecycle.showLauncher()
+            }
+            .environment(\.locale, AppLanguage.shared.locale)
+        }
+        .menuBarExtraStyle(.window)
     }
 }

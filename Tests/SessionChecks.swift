@@ -338,8 +338,14 @@ enum SessionChecks {
         let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         let guardView = LauncherWindowGuard.GuardView()
         window.contentView = guardView
-        guardView.locked = model.keepsLauncherOpen
-        precondition(!window.styleMask.contains(.closable) && lifecycle.applicationShouldTerminate(application) == .terminateCancel)
+        guardView.locked = model.isInstalling
+        var opened = 0
+        lifecycle.openLauncher = { opened += 1 }
+        precondition(window.styleMask.contains(.closable))
+        precondition(!lifecycle.applicationShouldTerminateAfterLastWindowClosed(application))
+        precondition(!lifecycle.applicationShouldHandleReopen(application, hasVisibleWindows: false) && opened == 1)
+        precondition(lifecycle.applicationShouldTerminate(application) == .terminateCancel && opened == 2)
+        precondition(model.menuSymbol == "checkmark.shield.fill")
 
         route.withLock { $0 = false }
         await model.monitorProxy(now: .now + .seconds(20))
@@ -422,11 +428,14 @@ enum SessionChecks {
         model.mode = .shadowsocks // No saved profile. Only the local fallback can succeed.
         model.localPort = String(port)
         model.fallbackOrder = [.local]
+        model.networkDidChange(available: false)
         await model.connect(launchAfterConnection: true)
-        precondition(model.reconnectProgress != nil && !model.keepsLauncherOpen)
+        precondition(model.waitingForNetwork && !model.keepsLauncherOpen)
         model.cancelReconnect()
         try await eventually("Резерв не отменился") { model.reconnectProgress == nil }
         precondition(!model.keepsLauncherOpen && model.proxyPort == nil)
+        model.networkDidChange(available: true)
+        precondition(!model.waitingForNetwork && model.reconnectProgress == nil)
         await model.connect(launchAfterConnection: true)
         try await eventually("Редактор не запустился через резерв") {
             guard let text = try? String(contentsOf: heartbeat, encoding: .utf8), let count = Int(text) else { return false }
@@ -477,7 +486,12 @@ enum SessionChecks {
         await model.monitorProxy(now: now + .seconds(40))
         await model.monitorProxy(now: now + .seconds(60))
         precondition(model.proxyPort == port)
-        await model.monitorProxy(now: now + .seconds(80))
+        model.networkDidChange(available: false)
+        await model.monitorProxy()
+        precondition(model.waitingForNetwork && model.menuSymbol == "wifi.slash")
+        try await Task.sleep(for: .milliseconds(350))
+        precondition(checks.withLock { $0 } == 5)
+        model.networkDidChange(available: true)
         precondition(model.reconnectProgress?.attempt == 1 && model.proxyPort == nil && notifications.isEmpty)
         try await eventually("Повторная попытка не восстановила соединение") { model.reconnectProgress == nil && model.proxyPort == port }
         precondition(checks.withLock { $0 } == 7 && notifications.isEmpty && model.connectionError == nil)

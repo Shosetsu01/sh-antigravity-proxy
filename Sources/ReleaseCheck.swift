@@ -20,6 +20,14 @@ final class ReleaseCheck: NSObject, ObservableObject, SPUUserDriver {
     private var choice: ((SPUUserUpdateChoice) -> Void)?
     private var blocked: () -> Bool = { true }
 
+    private var checkedAtStartup = false
+
+    func checkAtStartup() {
+        guard !checkedAtStartup else { return }
+        checkedAtStartup = true
+        check()
+    }
+
     func check() {
         guard !busy, available == nil else { return }
         failed = false

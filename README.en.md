@@ -127,7 +127,11 @@ In **Advanced**, enable automatic reconnection, choose 5, 10 or 15 attempts per 
 
 A notification appears when recovery options run out, or immediately if retries and backups are disabled. **Stop retrying** returns control to you. Retries may reuse a password in session memory. Persistent storage is a separate choice.
 
-The launcher disables its close button and ⌘Q while a session is open. **Quit Antigravity** requests a normal quit so the editor can prompt you to save. For a paused session, reconnect or confirm a forced quit, which can discard unsaved work.
+In the development build, closing the window keeps the launcher and tunnel running. Click the shield in the menu bar for traffic and session controls. Use **Open launcher** or the Dock to show the window. Choose **Quit** or press ⌘Q to exit. Published version 1.11.1 still blocks window closure during a session.
+
+The development build schedules a route check when the network changes. Automatic retries wait while macOS reports no network path. A Wi-Fi connection without internet access may still count as an available path and use the normal retry budget.
+
+The launcher blocks quitting while a session is open. **Quit Antigravity** requests a normal quit so the editor can prompt you to save. For a paused session, reconnect or confirm a forced quit, which can discard unsaved work.
 
 **Scope of protection.** Apps that ignore proxy settings may open direct sockets even before a failure is detected. Independently launched apps and children that detach before tracking begins are outside the launcher’s control. Blocking such connections system-wide requires a macOS network filter.
 

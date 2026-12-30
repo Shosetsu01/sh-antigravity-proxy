@@ -43,6 +43,14 @@ enum LauncherLayoutChecks {
             quick.quickLaunch = true
             precondition(quick.offersQuickLaunch)
             try checkActions(model: quick, size: narrow, identifiers: ["connect-proxy"])
+            try withWindow(content: LauncherMenu(model: quick, updates: updater, openLauncher: {}),
+                           size: CGSize(width: 360, height: 390)) { window, host in
+                let viewport = window.contentRect(forFrameRect: window.frame)
+                for id in ["open-launcher", "quit-launcher", "connect-proxy", "connection-status"] {
+                    let rect = try frame(of: id, in: host)
+                    precondition(viewport.contains(rect))
+                }
+            }
             try checkLanguage(model: model, choice: choice)
         }
     }
@@ -137,7 +145,7 @@ enum LauncherLayoutChecks {
     }
 
     private static func checkActions(model: LauncherModel, size: CGSize, identifiers: [String]) throws {
-        try withWindow(content: LauncherView(model: model), size: size) { window, host in
+        try withWindow(content: LauncherView(model: model, updates: ReleaseCheck()), size: size) { window, host in
             let buttons = try identifiers.map { try frame(of: $0, in: host) }
             let viewport = window.contentRect(forFrameRect: window.frame)
             guard buttons.allSatisfy(viewport.contains),

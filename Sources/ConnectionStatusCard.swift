@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ConnectionStatusCard: View {
     let model: LauncherModel
+    var compact = false
     private static let icon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
 
     var body: some View {
@@ -28,7 +29,10 @@ struct ConnectionStatusCard: View {
             }
             .padding(12)
 
-            if let phase = model.connectionPhase {
+            if model.waitingForNetwork {
+                Text(tr("Попытки продолжатся, когда появится сеть.", "Retries will resume when the network returns."))
+                    .font(.callout).padding([.horizontal, .bottom], 12)
+            } else if let phase = model.connectionPhase {
                 Text(phase)
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
@@ -38,6 +42,7 @@ struct ConnectionStatusCard: View {
             }
             if let error = model.connectionError {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .lineLimit(compact ? 2 : nil)
                     .font(.callout.weight(.medium))
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
@@ -82,7 +87,9 @@ struct ConnectionStatusCard: View {
 
     private var badge: some View {
         let state: (text: String, icon: String?, color: Color)
-        if let progress = model.reconnectProgress {
+        if model.waitingForNetwork {
+            state = (tr("Жду сеть", "Waiting for network"), "wifi.slash", .orange)
+        } else if let progress = model.reconnectProgress {
             state = (tr("Попытка \(progress.attempt) из \(progress.limit)", "Attempt \(progress.attempt) of \(progress.limit)"), nil, .orange)
         } else if model.connectionPhase != nil {
             state = (tr("Подключение…", "Connecting…"), nil, .accentColor)

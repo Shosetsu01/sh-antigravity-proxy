@@ -35,7 +35,7 @@ final class ReleaseCheck: NSObject, ObservableObject, SPUUserDriver {
         }
         guard let updater, updater.canCheckForUpdates else { return }
         busy = true
-        status = "Проверяю обновления…"
+        status = tr("Проверяю обновления…", "Checking for updates…")
         updater.checkForUpdates()
     }
 
@@ -46,7 +46,7 @@ final class ReleaseCheck: NSObject, ObservableObject, SPUUserDriver {
         available = nil
         installing = true
         busy = true
-        status = "Подготовка обновления…"
+        status = tr("Подготовка обновления…", "Preparing update…")
         reply(.install)
     }
 
@@ -54,7 +54,7 @@ final class ReleaseCheck: NSObject, ObservableObject, SPUUserDriver {
         guard let reply = choice else { return }
         choice = nil
         available = nil
-        status = "Установка отложена"
+        status = tr("Установка отложена", "Installation postponed")
         reply(.dismiss)
     }
 
@@ -67,7 +67,7 @@ final class ReleaseCheck: NSObject, ObservableObject, SPUUserDriver {
     func showUpdateFound(with item: SUAppcastItem, state: SPUUserUpdateState,
                          reply: @escaping (SPUUserUpdateChoice) -> Void) {
         available = item.displayVersionString
-        status = "Доступно обновление"
+        status = tr("Доступно обновление", "Update available")
         busy = false
         choice = reply
     }
@@ -76,16 +76,46 @@ final class ReleaseCheck: NSObject, ObservableObject, SPUUserDriver {
     func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) {}
 
     func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
-        status = "Установлена актуальная версия"
+        status = tr("Установлена актуальная версия", "You’re up to date")
         acknowledgement()
     }
 
     private func report(_ error: Error) {
         let issue = error as NSError
-        status = "Ошибка обновления (\(issue.code)). \(issue.localizedDescription)"
+        let detail = Self.updateErrorDetail(issue)
+        status = tr("Ошибка обновления (\(issue.code)). \(detail)", "Update error (\(issue.code)). \(detail)")
         failed = true
         busy = false
         installing = false
+    }
+
+    // Sparkle's descriptions follow the OS language, which may differ from the launcher.
+    private static func updateErrorDetail(_ issue: NSError) -> String {
+        guard issue.domain == SUSparkleErrorDomain else { return issue.localizedDescription }
+        switch issue.code {
+        case 1000:
+            return tr("Не удалось прочитать или проверить список обновлений.",
+                      "Could not read or verify the update feed.")
+        case 1002, 2001:
+            return tr("Не удалось загрузить обновление. Проверь доступ к GitHub.",
+                      "Could not download the update. Check your connection to GitHub.")
+        case 1003:
+            return tr("Перенеси приложение из DMG в «Программы» и открой его оттуда.",
+                      "Move the app from the DMG to Applications and open it there.")
+        case 3000:
+            return tr("Не удалось распаковать обновление.", "Could not extract the update.")
+        case 3001, 3002, 4009:
+            return tr("Обновление не прошло проверку.", "Update verification failed.")
+        case 4004:
+            return tr("Не удалось перезапустить приложение.", "Could not relaunch the app.")
+        case 4005:
+            return tr("Не удалось проверить или установить обновление.",
+                      "Could not verify or install the update.")
+        case 4012:
+            return tr("Нет прав на замену приложения.", "Permission denied when replacing the app.")
+        default:
+            return issue.localizedDescription
+        }
     }
 
     func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) {
@@ -93,26 +123,26 @@ final class ReleaseCheck: NSObject, ObservableObject, SPUUserDriver {
         acknowledgement()
     }
 
-    func showDownloadInitiated(cancellation: @escaping () -> Void) { status = "Загружаю обновление…" }
+    func showDownloadInitiated(cancellation: @escaping () -> Void) { status = tr("Загружаю обновление…", "Downloading update…") }
     func showDownloadDidReceiveExpectedContentLength(_ length: UInt64) {}
     func showDownloadDidReceiveData(ofLength length: UInt64) {}
-    func showDownloadDidStartExtractingUpdate() { status = "Проверяю и распаковываю…" }
+    func showDownloadDidStartExtractingUpdate() { status = tr("Проверяю и распаковываю…", "Verifying and extracting…") }
     func showExtractionReceivedProgress(_ progress: Double) {}
 
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
         guard installing, !blocked() else {
-            status = "Заверши активную сессию и повтори обновление."
+            status = tr("Заверши активную сессию и повтори обновление.", "End the active session and retry the update.")
             failed = true
             reply(.skip)
             return
         }
-        status = "Перезапускаю приложение…"
+        status = tr("Перезапускаю приложение…", "Relaunching…")
         reply(.install)
     }
 
     func showInstallingUpdate(withApplicationTerminated terminated: Bool,
                               retryTerminatingApplication retry: @escaping () -> Void) {
-        status = "Устанавливаю обновление…"
+        status = tr("Устанавливаю обновление…", "Installing update…")
     }
 
     func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) {

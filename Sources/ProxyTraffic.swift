@@ -38,54 +38,54 @@ struct SSHFailure: LocalizedError, Sendable {
     fileprivate static func recognize(_ message: String) -> Self? {
         let line = message.lowercased()
         if line.contains("exceeded maxstartups") || line.contains("too many connections") || line.contains("too many concurrent connections") {
-            return Self(message: "VPS достиг лимита одновременных подключений SSH.", requiresUser: false)
+            return Self(message: tr("VPS достиг лимита одновременных подключений SSH.", "The VPS reached its limit for concurrent SSH connections."), requiresUser: false)
         }
         guard !line.hasPrefix("debug") else { return nil }
         if line.contains("remote host identification has changed") || line.contains("host key for ") && line.contains("has changed") {
-            return Self(message: "Ключ VPS изменился. Сверь отпечаток ключа с владельцем сервера и проверь запись в known_hosts.", requiresUser: true)
+            return Self(message: tr("Ключ VPS изменился. Сверь отпечаток ключа с владельцем сервера и проверь запись в known_hosts.", "The VPS host key changed. Verify its fingerprint with the server owner and check known_hosts."), requiresUser: true)
         }
         if line.hasPrefix("no ") && line.contains("host key is known for") {
-            return Self(message: "Для VPS нет подтверждённого ключа. Сверь отпечаток и подключись вручную.", requiresUser: true)
+            return Self(message: tr("Для VPS нет подтверждённого ключа. Сверь отпечаток и подключись вручную.", "No trusted key for this VPS. Verify the fingerprint and connect manually."), requiresUser: true)
         }
         if line.contains("host key verification failed") || line.contains("revoked host key") || line.contains("possible dns spoofing") {
-            return Self(message: "SSH не смог подтвердить ключ VPS. Сверь отпечаток и проверь запись в known_hosts.", requiresUser: true)
+            return Self(message: tr("SSH не смог подтвердить ключ VPS. Сверь отпечаток и проверь запись в known_hosts.", "SSH could not verify the VPS host key. Check its fingerprint and known_hosts."), requiresUser: true)
         }
         if line.hasPrefix("warning: identity file ") || line.hasPrefix("no such identity:") ||
            line.hasPrefix("load key ") || line.contains("unprotected private key file") {
-            return Self(message: "Приватный ключ недоступен. Проверь файл, его формат и права доступа.", requiresUser: true)
+            return Self(message: tr("Приватный ключ недоступен. Проверь файл, его формат и права доступа.", "Private key unavailable. Check the file, format and permissions."), requiresUser: true)
         }
         if line.hasPrefix("sign_and_send_pubkey: signing failed") {
-            return Self(message: "SSH не смог подписать запрос на вход. Проверь ключ в ssh-agent.", requiresUser: true)
+            return Self(message: tr("SSH не смог подписать запрос на вход. Проверь ключ в ssh-agent.", "SSH could not sign the login request. Check the key in ssh-agent."), requiresUser: true)
         }
         if line.contains("too many authentication failures") {
-            return Self(message: "VPS прервал вход после нескольких попыток авторизации. Проверь логин и выбранный ключ или пароль.", requiresUser: true)
+            return Self(message: tr("VPS прервал вход после нескольких попыток авторизации. Проверь логин и выбранный ключ или пароль.", "The VPS ended login after too many authentication attempts. Check your username and selected key or password."), requiresUser: true)
         }
         if line.contains("permission denied (") || line.hasPrefix("permission denied") || line.contains("authentication failed") {
-            return Self(message: "VPS отклонил вход по SSH. Проверь логин и ключ или пароль.", requiresUser: true)
+            return Self(message: tr("VPS отклонил вход по SSH. Проверь логин и ключ или пароль.", "The VPS rejected the SSH login. Check your username and key or password."), requiresUser: true)
         }
         if line.contains("could not resolve hostname") {
-            return Self(message: "DNS не смог определить адрес VPS. Проверь имя сервера и сеть.", requiresUser: false)
+            return Self(message: tr("DNS не смог определить адрес VPS. Проверь имя сервера и сеть.", "DNS could not resolve the VPS address. Check the server name and network."), requiresUser: false)
         }
         if line.contains("address already in use") {
-            return Self(message: "Локальный порт SOCKS5 уже занят.", requiresUser: false)
+            return Self(message: tr("Локальный порт SOCKS5 уже занят.", "The local SOCKS5 port is already in use."), requiresUser: false)
         }
         if line.contains("timed out") || line.hasPrefix("timeout, server ") {
-            return Self(message: "Истекло время ожидания ответа SSH от VPS.", requiresUser: false)
+            return Self(message: tr("Истекло время ожидания ответа SSH от VPS.", "The SSH connection to the VPS timed out."), requiresUser: false)
         }
         if line.contains("connection refused") {
-            return Self(message: "VPS отклонил TCP-подключение. Проверь порт и доступность SSH.", requiresUser: false)
+            return Self(message: tr("VPS отклонил TCP-подключение. Проверь порт и доступность SSH.", "The VPS refused the TCP connection. Check the port and SSH service."), requiresUser: false)
         }
         if line.contains("no route to host") || line.contains("network is unreachable") || line.contains("network is down") {
-            return Self(message: "По сети нет доступа к VPS.", requiresUser: false)
+            return Self(message: tr("По сети нет доступа к VPS.", "The VPS is unreachable from this network."), requiresUser: false)
         }
         if line.contains("connection reset") {
-            return Self(message: "SSH-соединение с VPS сброшено.", requiresUser: false)
+            return Self(message: tr("SSH-соединение с VPS сброшено.", "The SSH connection to the VPS was reset."), requiresUser: false)
         }
         if line.contains("broken pipe") {
-            return Self(message: "SSH-соединение с VPS оборвалось при передаче данных.", requiresUser: false)
+            return Self(message: tr("SSH-соединение с VPS оборвалось при передаче данных.", "The SSH connection to the VPS dropped during data transfer."), requiresUser: false)
         }
         if line.contains("closed by remote host") || line.hasPrefix("connection closed by ") || line.hasPrefix("received disconnect from ") {
-            return Self(message: "VPS закрыл SSH-соединение.", requiresUser: false)
+            return Self(message: tr("VPS закрыл SSH-соединение.", "The VPS closed the SSH connection."), requiresUser: false)
         }
         return nil
     }
@@ -148,7 +148,7 @@ final class SSHTrafficMeter: Sendable {
             } else if event.hasPrefix(" open failed:") || event.hasPrefix(" free:") {
                 if channels.removeValue(forKey: channel) == .health {
                     healthFailure = event.hasPrefix(" open failed: administratively prohibited")
-                        ? SSHFailure(message: "VPS запретил пересылку TCP к контрольному адресу. Проверь ограничения SSH на сервере.", requiresUser: true)
+                        ? SSHFailure(message: tr("VPS запретил пересылку TCP к контрольному адресу. Проверь ограничения SSH на сервере.", "The VPS blocked TCP forwarding to the probe host. Check the SSH restrictions on the server."), requiresUser: true)
                         : nil
                 }
             }

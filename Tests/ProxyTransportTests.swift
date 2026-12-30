@@ -8,7 +8,11 @@ struct ProxyTransportTests {
             exit(ManagedTransport.supervise(arguments: Array(input.dropFirst())))
         }
         if input.first == "transport-owner" { try TransportLifecycleChecks.owner() }
+        // The SSH diagnostics below assert specific Russian text.
         if input.isEmpty {
+            LanguageChecks.run()
+            UserDefaults.standard.register(defaults: [AppLanguage.key: "ru"])
+
             try await TransportLifecycleChecks.run()
             try ReleaseChecks.run()
         }

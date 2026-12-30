@@ -19,56 +19,56 @@ struct SSHLoginFields: View {
     private var passwordFields: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                labeledInput("IP или домен сервера") {
-                    TextField("Например, 203.0.113.10", text: $draft.sshAddress)
+                labeledInput(tr("IP или домен сервера", "Server IP or domain")) {
+                    TextField(tr("Например, 203.0.113.10", "Example: 203.0.113.10"), text: $draft.sshAddress)
                 }
-                labeledInput("Порт SSH") {
+                labeledInput(tr("Порт SSH", "SSH port")) {
                     TextField("22", text: $draft.sshPort)
                 }
                 .frame(width: 82)
             }
 
-            labeledInput("Логин VPS") {
-                TextField("Например, root", text: $draft.sshLogin)
+            labeledInput(tr("Логин VPS", "VPS username")) {
+                TextField(tr("Например, root", "Example: root"), text: $draft.sshLogin)
             }
-            labeledInput("Пароль VPS") {
+            labeledInput(tr("Пароль VPS", "VPS password")) {
                 SecureField(
-                    model.hasSavedPassword(for: draft) ? "Сохранён в Связке ключей" : "Пароль для входа на сервер",
+                    model.hasSavedPassword(for: draft) ? tr("Сохранён в Связке ключей", "Saved in Keychain") : tr("Пароль для входа на сервер", "Server password"),
                     text: $draft.password
                 )
             }
             if showRememberPassword {
                 Toggle(
-                    "Запоминать пароль в Связке ключей",
+                    tr("Запоминать пароль в Связке ключей", "Remember password in Keychain"),
                     isOn: Binding(get: { model.rememberPassword }, set: model.setRememberPassword)
                 )
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                .help("Выключи, чтобы удалить сохранённый пароль.")
+                .help(tr("Выключи, чтобы удалить сохранённый пароль.", "Turn off to delete the saved password."))
             }
 
             if let error = draft.passwordFormError {
                 Text(error).font(.callout).foregroundStyle(.red)
             } else if !draft.password.isEmpty && !ProxyTransport.validSSHPassword(draft.password) {
-                Text("Вставь пароль одной строкой.").font(.callout).foregroundStyle(.red)
+                Text(tr("Вставь пароль одной строкой.", "Paste the password on one line.")).font(.callout).foregroundStyle(.red)
             }
         }
     }
 
     private var keyFields: some View {
         VStack(alignment: .leading, spacing: 10) {
-            labeledInput("SSH-профиль или адрес") {
-                TextField("Например, my-vps или root@203.0.113.10", text: $draft.sshProfile)
+            labeledInput(tr("SSH-профиль или адрес", "SSH profile or address")) {
+                TextField(tr("Например, my-vps или root@203.0.113.10", "Example: my-vps or root@203.0.113.10"), text: $draft.sshProfile)
             }
             if let key = draft.sshKey {
                 HStack {
-                    Button("Выбрать SSH-ключ…") { choosingKey = true }
+                    Button(tr("Выбрать SSH-ключ…", "Choose SSH key…")) { choosingKey = true }
                     Text(key.lastPathComponent).font(.callout).lineLimit(1)
-                    Button("Убрать") { draft.sshKey = nil }
+                    Button(tr("Убрать", "Remove")) { draft.sshKey = nil }
                 }
             } else {
-                Button("Выбрать SSH-ключ…") { choosingKey = true }
-                    .help("Ключ можно также взять из ssh-agent или SSH-профиля.")
+                Button(tr("Выбрать SSH-ключ…", "Choose SSH key…")) { choosingKey = true }
+                    .help(tr("Ключ можно также взять из ssh-agent или SSH-профиля.", "You can also use a key from ssh-agent or an SSH profile."))
             }
         }
     }
@@ -162,7 +162,7 @@ struct VPSSetupSheet: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(kind.title).font(.title3.weight(.semibold))
-                Text(isRemoval ? "Удаление прокси с VPS" : "Настройка прокси на VPS")
+                Text(isRemoval ? tr("Удаление прокси с VPS", "Remove proxy from VPS") : tr("Настройка прокси на VPS", "Set up proxy on VPS"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -175,19 +175,19 @@ struct VPSSetupSheet: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("Что изменится на VPS")
-            .help("Что изменится на VPS")
+            .accessibilityLabel(tr("Что изменится на VPS", "Changes on the VPS"))
+            .help(tr("Что изменится на VPS", "Changes on the VPS"))
             .popover(isPresented: $showingHelp) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Что изменится на VPS").font(.headline)
+                    Text(tr("Что изменится на VPS", "Changes on the VPS")).font(.headline)
                     if isRemoval {
-                        Text("Лаунчер сверит сервер, порт, отпечаток ключа и файлы службы. После удаления локальный профиль исчезнет из очереди резерва.")
+                        Text(tr("Лаунчер сверит сервер, порт, отпечаток ключа и файлы службы. После удаления локальный профиль исчезнет из очереди резерва.", "The launcher checks the server, port, key fingerprint and service files. Removal also takes the local profile out of the fallback list."))
                     } else {
-                        Text("Лаунчер проверит сервер и выбранный порт, скачает прокси с проверкой SHA‑256, создаст ключ и запустит отдельную службу systemd.")
+                        Text(tr("Лаунчер проверит сервер и выбранный порт, скачает прокси с проверкой SHA‑256, создаст ключ и запустит отдельную службу systemd.", "The launcher checks the server and port, downloads the proxy, verifies SHA-256, creates a key and starts a dedicated systemd service."))
                     }
-                    Text("Поддерживаются Ubuntu 22.04 и 24.04 с systemd. Войди как root или используй учётную запись с sudo без запроса пароля.")
+                    Text(tr("Поддерживаются Ubuntu 22.04 и 24.04 с systemd. Войди как root или используй учётную запись с sudo без запроса пароля.", "Requires Ubuntu 22.04 or 24.04 with systemd. Sign in as root or use an account with passwordless sudo."))
                     if !isRemoval {
-                        Text("Если правила VPS или панели хостинга закрывают входящий порт, открой выбранный порт \(protocolTransport). Лаунчер сам правила доступа не меняет.")
+                        Text(tr("Если правила VPS или панели хостинга закрывают входящий порт, открой выбранный порт \(protocolTransport). Лаунчер сам правила доступа не меняет.", "If your VPS or hosting firewall blocks incoming connections, open the selected \(protocolTransport) port. The launcher leaves firewall rules unchanged."))
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -200,34 +200,34 @@ struct VPSSetupSheet: View {
 
     private var serverFields: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker("Доступ к VPS", selection: $sshMode) {
-                Text("Пароль VPS").tag(LauncherModel.Mode.password)
-                Text("SSH-ключ или профиль").tag(LauncherModel.Mode.key)
+            Picker(tr("Доступ к VPS", "VPS access"), selection: $sshMode) {
+                Text(tr("Пароль VPS", "VPS password")).tag(LauncherModel.Mode.password)
+                Text(tr("SSH-ключ или профиль", "SSH key or profile")).tag(LauncherModel.Mode.key)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .accessibilityLabel("Доступ к VPS")
-            Text("Ubuntu 22.04 или 24.04. Нужен вход как root или доступ к sudo без запроса пароля.")
+            .accessibilityLabel(tr("Доступ к VPS", "VPS access"))
+            Text(tr("Ubuntu 22.04 или 24.04. Нужен вход как root или доступ к sudo без запроса пароля.", "Ubuntu 22.04 or 24.04. Sign in as root or use passwordless sudo."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             SSHLoginFields(model: model, mode: sshMode, draft: $draft, choosingKey: $choosingKey, showRememberPassword: false)
             Divider()
             HStack {
-                Text("Порт прокси · \(protocolTransport)").font(.callout)
+                Text(tr("Порт прокси · \(protocolTransport)", "Proxy port · \(protocolTransport)")).font(.callout)
                 Spacer(minLength: 4)
                 if isRemoval {
                     if loadingRemovalProfile {
                         ProgressView().controlSize(.small)
                     } else {
-                        Text(port.isEmpty ? "Профиль недоступен" : port)
+                        Text(port.isEmpty ? tr("Профиль недоступен", "Profile unavailable") : port)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                 } else {
-                    TextField("Порт прокси", text: $port)
+                    TextField(tr("Порт прокси", "Proxy port"), text: $port)
                         .labelsHidden()
-                        .accessibilityLabel("Порт прокси")
+                        .accessibilityLabel(tr("Порт прокси", "Proxy port"))
                         .multilineTextAlignment(.trailing)
                         .frame(width: 80)
                 }
@@ -240,23 +240,23 @@ struct VPSSetupSheet: View {
 
     private func scriptPreview(_ script: String, target: String, port: UInt16) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(isRemoval ? "Проверь перед удалением" : "Проверь перед запуском").font(.headline)
+            Text(isRemoval ? tr("Проверь перед удалением", "Review before removal") : tr("Проверь перед запуском", "Review before running")).font(.headline)
             Label(target, systemImage: "server.rack")
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
-            Text("Порт \(port)/\(protocolTransport). Лаунчер запустит приведённый скрипт через /bin/bash с правами root.")
+            Text(tr("Порт \(port)/\(protocolTransport). Лаунчер запустит приведённый скрипт через /bin/bash с правами root.", "Port \(port)/\(protocolTransport). The launcher will run the script below as root using /bin/bash."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if isRemoval {
-                Label("Служба \(kind.title) на этом VPS остановится, а созданные для неё файлы будут удалены.",
+                Label(tr("Служба \(kind.title) на этом VPS остановится, а созданные для неё файлы будут удалены.", "The \(kind.title) service will stop on this VPS and its files will be removed."),
                       systemImage: "exclamationmark.triangle")
                     .font(.callout)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text("Аргументы: \(kind.rawValue) \(port)\(isRemoval ? " <отпечаток ключа>" : "")")
+            Text(tr("Аргументы: \(kind.rawValue) \(port)\(isRemoval ? " <отпечаток ключа>" : "")", "Arguments: \(kind.rawValue) \(port)\(isRemoval ? " <key fingerprint>" : "")"))
                 .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(.secondary)
             ScrollView([.vertical, .horizontal]) {
@@ -270,7 +270,7 @@ struct VPSSetupSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
             .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.quaternary) }
-            .accessibilityLabel(isRemoval ? "Скрипт удаления с VPS" : "Скрипт установки на VPS")
+            .accessibilityLabel(isRemoval ? tr("Скрипт удаления с VPS", "VPS removal script") : tr("Скрипт установки на VPS", "VPS setup script"))
         }
     }
 
@@ -279,14 +279,14 @@ struct VPSSetupSheet: View {
             if executing || model.isInstalling {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text(isRemoval ? "Удаляем \(kind.title)…" : "Настраиваем \(kind.title)…").font(.headline)
+                    Text(isRemoval ? tr("Удаляем \(kind.title)…", "Removing \(kind.title)…") : tr("Настраиваем \(kind.title)…", "Setting up \(kind.title)…")).font(.headline)
                 }
             } else if model.installationError == nil {
-                Label(isRemoval ? "Прокси удалён" : "Сервис запущен", systemImage: "checkmark.circle.fill")
+                Label(isRemoval ? tr("Прокси удалён", "Proxy removed") : tr("Сервис запущен", "Service running"), systemImage: "checkmark.circle.fill")
                     .font(.headline)
                     .foregroundStyle(Color.green)
             } else {
-                Text(isRemoval ? "Удаление не завершилось" : "Настройка остановлена").font(.headline)
+                Text(isRemoval ? tr("Удаление не завершилось", "Removal incomplete") : tr("Настройка остановлена", "Setup stopped")).font(.headline)
             }
             ForEach(Array(model.installationProgress.enumerated()), id: \.offset) { _, step in
                 Label(step, systemImage: "circle.fill")
@@ -301,34 +301,34 @@ struct VPSSetupSheet: View {
     private var footer: some View {
         HStack(spacing: 8) {
             if !started && model.installation != nil {
-                Button("Назад") { model.dismissInstallation() }
+                Button(tr("Назад", "Back")) { model.dismissInstallation() }
             }
             if started, !executing, !model.isInstalling, model.installationError != nil {
-                Button("Изменить параметры") {
+                Button(tr("Изменить параметры", "Edit settings")) {
                     model.dismissInstallation()
                     started = false
                 }
             }
             Spacer(minLength: 4)
             if started {
-                Button("Закрыть") { dismiss() }
+                Button(tr("Закрыть", "Close")) { dismiss() }
                     .disabled(executing || model.isInstalling)
             } else {
-                Button("Отмена", role: .cancel) { dismiss() }
+                Button(tr("Отмена", "Cancel"), role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .disabled(preparing)
                 if model.installation == nil {
-                    Button("Показать скрипт", action: prepare)
+                    Button(tr("Показать скрипт", "Show script"), action: prepare)
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
                         .disabled(preparing || (isRemoval && (loadingRemovalProfile || port.isEmpty)))
                         .accessibilityIdentifier("preview-vps-setup")
                 } else if isRemoval {
-                    Button("Удалить с VPS", role: .destructive, action: execute)
+                    Button(tr("Удалить с VPS", "Remove from VPS"), role: .destructive, action: execute)
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("confirm-vps-removal")
                 } else {
-                    Button("Выполнить на VPS", action: execute)
+                    Button(tr("Выполнить на VPS", "Run on VPS"), action: execute)
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("confirm-vps-setup")
                 }

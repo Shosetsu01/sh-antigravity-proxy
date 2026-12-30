@@ -11,7 +11,12 @@ final class LauncherLifecycle: NSObject, NSApplicationDelegate, UNUserNotificati
     func applicationDidFinishLaunching(_ notification: Notification) {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        let reconnect = UNNotificationAction(identifier: Self.reconnectAction, title: "Переподключить", options: .foreground)
+        Self.registerNotificationActions()
+    }
+
+    static func registerNotificationActions() {
+        let center = UNUserNotificationCenter.current()
+        let reconnect = UNNotificationAction(identifier: Self.reconnectAction, title: tr("Переподключить", "Reconnect"), options: .foreground)
         center.setNotificationCategories([UNNotificationCategory(identifier: Self.lossCategory, actions: [reconnect],
                                                                   intentIdentifiers: [], options: [])])
     }
@@ -27,13 +32,13 @@ final class LauncherLifecycle: NSObject, NSApplicationDelegate, UNUserNotificati
         NSApp.windows.first(where: \.canBecomeMain)?.makeKeyAndOrderFront(nil)
         if action == Self.reconnectAction {
             if model.canConnect(password: "") { await model.connect() }
-            else if !model.isBusy { model.notice = "Проверь данные подключения и нажми «Переподключить»." }
+            else if !model.isBusy { model.notice = tr("Проверь данные подключения и нажми «Переподключить».", "Check your connection details and click Reconnect.") }
         }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let model, model.keepsLauncherOpen || model.isInstalling else { return .terminateNow }
-        model.notice = model.isInstalling ? "Дождись завершения настройки сервера." : "Сначала закрой Antigravity кнопкой в этом окне."
+        model.notice = model.isInstalling ? tr("Дождись завершения настройки сервера.", "Wait for server setup to finish.") : tr("Сначала закрой Antigravity кнопкой в этом окне.", "First close Antigravity using the button in this window.")
         sender.activate()
         sender.windows.first(where: \.canBecomeMain)?.makeKeyAndOrderFront(nil)
         return .terminateCancel

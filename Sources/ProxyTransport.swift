@@ -194,14 +194,14 @@ enum ProxyTransport {
     static func healthResponseFailure(exitCode: Int32, status: String) -> String? {
         if let failure = curlFailure(exitCode: exitCode) { return failure }
         guard status == "204" else {
-            let code = status.count == 3 && status.allSatisfy(\.isNumber) ? status : "без кода"
-            return "Проверка маршрута получила HTTP \(code) вместо 204. Проверь контрольный адрес и доступность сети."
+            let code = status.count == 3 && status.allSatisfy(\.isNumber) ? status : tr("без кода", "no status")
+            return tr("Проверка маршрута получила HTTP \(code) вместо 204. Проверь контрольный адрес и доступность сети.", "Route check returned HTTP \(code) instead of 204. Check the probe host and network.")
         }
         return nil
     }
 
     static func proxyCheckFailure(port: UInt16, host: String = healthHost) -> String? {
-        guard validProbeHost(host) else { return "Проверь домен для проверки маршрута в дополнительных настройках." }
+        guard validProbeHost(host) else { return tr("Проверь домен для проверки маршрута в дополнительных настройках.", "Check the probe domain in Advanced settings.") }
         let output = Pipe()
         let probe = Process()
         probe.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
@@ -216,27 +216,27 @@ enum ProxyTransport {
         do {
             try probe.run()
             probe.waitUntilExit()
-            guard probe.terminationReason == .exit else { return "Система прервала HTTPS-проверку прокси." }
+            guard probe.terminationReason == .exit else { return tr("Система прервала HTTPS-проверку прокси.", "The system interrupted the HTTPS proxy check.") }
             let status = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             return healthResponseFailure(exitCode: probe.terminationStatus, status: status)
         } catch {
-            return "Не удалось запустить curl для проверки прокси."
+            return tr("Не удалось запустить curl для проверки прокси.", "Could not start curl to check the proxy.")
         }
     }
 
     static func curlFailure(exitCode: Int32) -> String? {
         guard exitCode != 0 else { return nil }
         let reason = switch exitCode {
-        case 5, 6: "Не удалось определить адрес через DNS"
-        case 7: "Не удалось подключиться к локальному SOCKS5"
-        case 16, 92: "Ошибка HTTP/2 при проверке связи с Google"
-        case 28: "Истекло время проверки связи с Google через прокси"
-        case 35: "Не удалось установить TLS-соединение с Google"
-        case 51, 60, 77, 83, 90, 91: "Не удалось проверить TLS-сертификат контрольного адреса Google"
-        case 52: "Через прокси пришёл пустой ответ от Google"
-        case 55, 56: "Соединение прервалось при обмене данными с Google через прокси"
-        case 97: "Ошибка SOCKS5 при подключении к контрольному адресу Google"
-        default: "Не удалось проверить связь с Google через прокси"
+        case 5, 6: tr("Не удалось определить адрес через DNS", "DNS lookup failed")
+        case 7: tr("Не удалось подключиться к локальному SOCKS5", "Could not connect to local SOCKS5")
+        case 16, 92: tr("Ошибка HTTP/2 при проверке связи с Google", "HTTP/2 error while checking connectivity to Google")
+        case 28: tr("Истекло время проверки связи с Google через прокси", "The connection to Google through the proxy timed out")
+        case 35: tr("Не удалось установить TLS-соединение с Google", "Could not establish a TLS connection to Google")
+        case 51, 60, 77, 83, 90, 91: tr("Не удалось проверить TLS-сертификат контрольного адреса Google", "Could not verify the Google probe host’s TLS certificate")
+        case 52: tr("Через прокси пришёл пустой ответ от Google", "Google returned an empty response through the proxy")
+        case 55, 56: tr("Соединение прервалось при обмене данными с Google через прокси", "The connection dropped while exchanging data with Google through the proxy")
+        case 97: tr("Ошибка SOCKS5 при подключении к контрольному адресу Google", "SOCKS5 error connecting to the Google probe host")
+        default: tr("Не удалось проверить связь с Google через прокси", "Could not reach Google through the proxy")
         }
         return "\(reason) (curl \(exitCode))."
     }
@@ -307,7 +307,7 @@ enum ProxyTransport {
         guard let executable = Bundle(url: appURL)?.executableURL?.resolvingSymlinksInPath(),
               executable.path.hasPrefix(appURL.resolvingSymlinksInPath().path + "/Contents/MacOS/"),
               FileManager.default.isExecutableFile(atPath: executable.path) else {
-            throw LauncherError.message("Установи Antigravity App в /Applications/Antigravity.app.")
+            throw LauncherError.message(tr("Установи Antigravity App в /Applications/Antigravity.app.", "Install Antigravity at /Applications/Antigravity.app."))
         }
         let verification = Process()
         verification.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
@@ -317,7 +317,7 @@ enum ProxyTransport {
         try verification.run()
         verification.waitUntilExit()
         guard verification.terminationStatus == 0 else {
-            throw LauncherError.message("Подпись Google не прошла проверку. Установи официальную сборку.")
+            throw LauncherError.message(tr("Подпись Google не прошла проверку. Установи официальную сборку.", "Google signature verification failed. Install the official build."))
         }
         return executable
     }

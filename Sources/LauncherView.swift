@@ -40,17 +40,17 @@ struct LauncherView: View {
             if let version = updates.available {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text("Версия " + version).fontWeight(.medium)
+                        Text(tr("Версия ", "Version ") + version).fontWeight(.medium)
                         Spacer()
-                        Button("Позже") { updates.postpone() }
-                        Button("Обновить") {
+                        Button(tr("Позже", "Later")) { updates.postpone() }
+                        Button(tr("Обновить", "Update")) {
                             updates.install { [weak model = model] in model?.updateBlocked ?? true }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.updateBlocked)
                     }
                     if model.updateBlocked {
-                        Text("Заверши сессию и отключи прокси перед обновлением.").font(.caption)
+                        Text(tr("Заверши сессию и отключи прокси перед обновлением.", "End the session and disconnect the proxy before updating.")).font(.caption)
                     }
                 }.font(.callout).padding(.horizontal, 16).padding(.top, 8)
             } else if updates.installing || updates.failed {
@@ -72,13 +72,13 @@ struct LauncherView: View {
             editingBypassHosts = model.bypassHosts == nil
             showingAdvancedSettings = editingBypassHosts
         }
-        .alert("Забыть профиль на этом Mac?", isPresented: Binding(
+        .alert(tr("Забыть профиль на этом Mac?", "Forget this profile on this Mac?"), isPresented: Binding(
             get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }
         ), presenting: forgetting) { kind in
-            Button("Забыть профиль", role: .destructive) { Task { await model.forgetProfile(kind) } }
-            Button("Отмена", role: .cancel) {}
+            Button(tr("Забыть профиль", "Forget profile"), role: .destructive) { Task { await model.forgetProfile(kind) } }
+            Button(tr("Отмена", "Cancel"), role: .cancel) {}
         } message: { kind in
-            Text("Удалится запись \(kind.title) в Связке ключей. Служба на VPS останется без изменений.")
+            Text(tr("Удалится запись \(kind.title) в Связке ключей. Служба на VPS останется без изменений.", "This removes the \(kind.title) entry from Keychain. The service on your VPS will stay unchanged."))
         }
         .onChange(of: model.connectionStatistics?.isActive) { _, active in
             if active == true { showingConnectionSettings = false }
@@ -107,7 +107,7 @@ struct LauncherView: View {
                     .background(.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
             }
 
-            SettingsSection(title: "Параметры подключения", symbol: "point.topleft.down.to.point.bottomright.curvepath",
+            SettingsSection(title: tr("Параметры подключения", "Connection settings"), symbol: "point.topleft.down.to.point.bottomright.curvepath",
                             identifier: "connection-section", isExpanded: $showingConnectionSettings) {
                 connectionFields
             }
@@ -115,9 +115,9 @@ struct LauncherView: View {
             feedback
 
             HStack(spacing: 4) {
-                Text("Автор").foregroundStyle(.secondary)
+                Text(tr("Автор", "Author")).foregroundStyle(.secondary)
                 Link("@Shosetsu01", destination: authorURL)
-                    .help("Открыть профиль на GitHub")
+                    .help(tr("Открыть профиль на GitHub", "Open GitHub profile"))
             }
             .font(.caption)
         }
@@ -127,7 +127,7 @@ struct LauncherView: View {
 
     private var connectionFields: some View {
         VStack(alignment: .leading, spacing: 12) {
-            connectionMenu("Способ подключения", selection: model.mode, options: LauncherModel.Mode.allCases) {
+            connectionMenu(tr("Способ подключения", "Connection method"), selection: model.mode, options: LauncherModel.Mode.allCases) {
                 if let mode = $0 { model.mode = mode }
             }
             .accessibilityIdentifier("connection-mode")
@@ -144,11 +144,11 @@ struct LauncherView: View {
 
     private var sshReserveSetup: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("SOCKS5 через SSH используется по умолчанию. На VPS можно настроить резервный протокол.")
+            Text(tr("SOCKS5 через SSH используется по умолчанию. На VPS можно настроить резервный протокол.", "SOCKS5 over SSH is the default. You can set up a fallback protocol on your VPS."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Резерв на VPS").font(.callout.weight(.semibold))
+            Text(tr("Резерв на VPS", "VPS fallback")).font(.callout.weight(.semibold))
             ForEach(ManagedProxyKind.allCases) { kind in
                 let ready = model.hasManagedProfile(kind)
                 HStack(spacing: 12) {
@@ -161,7 +161,7 @@ struct LauncherView: View {
                                 .accessibilityHidden(true)
                             Text(kind.title)
                             Spacer(minLength: 4)
-                            Text(ready ? "Настроен" : "Установить…")
+                            Text(ready ? tr("Настроен", "Configured") : tr("Установить…", "Install…"))
                                 .foregroundStyle(ready ? Color.secondary : Color.accentColor)
                         }
                         .font(.callout)
@@ -170,8 +170,8 @@ struct LauncherView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(ready ? "Настроить \(kind.title) на VPS заново" : "Установить \(kind.title) на VPS")
-                    .accessibilityValue(ready ? "Подключение настроено" : "Подключение требует настройки")
+                    .accessibilityLabel(ready ? tr("Настроить \(kind.title) на VPS заново", "Set up \(kind.title) again on the VPS") : tr("Установить \(kind.title) на VPS", "Install \(kind.title) on the VPS"))
+                    .accessibilityValue(ready ? tr("Подключение настроено", "Connection configured") : tr("Подключение требует настройки", "Setup required"))
                     .accessibilityIdentifier("reserve-setup-\(kind.rawValue)")
                     if ready { removeButton(for: kind) }
                 }
@@ -196,9 +196,9 @@ struct LauncherView: View {
                     .font(.system(.body, design: .monospaced))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
-                TextField("Порт", text: $model.localPort, prompt: Text("1080"))
+                TextField(tr("Порт", "Port"), text: $model.localPort, prompt: Text("1080"))
                     .labelsHidden()
-                    .accessibilityLabel("Порт локального SOCKS5")
+                    .accessibilityLabel(tr("Порт локального SOCKS5", "Local SOCKS5 port"))
                     .font(.body.monospacedDigit())
                     .multilineTextAlignment(.trailing)
                     .frame(width: 84)
@@ -219,7 +219,7 @@ struct LauncherView: View {
         return VStack(alignment: .leading, spacing: 10) {
             if configured {
                 profileDetails(kind)
-                Label("Подключение сохранено", systemImage: "checkmark.circle.fill")
+                Label(tr("Подключение сохранено", "Connection saved"), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(Color.green)
                     .font(.callout)
             }
@@ -227,7 +227,7 @@ struct LauncherView: View {
                 Button {
                     vpsAction = VPSAction(kind: kind, operation: .install)
                 } label: {
-                    Label("Настроить на VPS…", systemImage: "server.rack")
+                    Label(tr("Настроить на VPS…", "Set up on VPS…"), systemImage: "server.rack")
                 }
                 if configured {
                     Spacer(minLength: 4)
@@ -237,7 +237,7 @@ struct LauncherView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("setup-vps-\(kind.rawValue)")
 
-            DisclosureGroup(configured ? "Заменить по ссылке" : "У меня есть ссылка") {
+            DisclosureGroup(configured ? tr("Заменить по ссылке", "Replace using a link") : tr("У меня есть ссылка", "I have a link")) {
                 ViewThatFits(in: .horizontal) {
                     HStack { profileLinkField(link, prompt: prompt); importButton(kind, link: link) }
                     VStack(alignment: .leading) { profileLinkField(link, prompt: prompt); importButton(kind, link: link) }
@@ -252,35 +252,35 @@ struct LauncherView: View {
             if let endpoint = model.managedEndpoints[kind.rawValue] {
                 Text(endpoint).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             } else {
-                Button("Показать адрес из Связки ключей") { Task { await model.revealEndpoint(kind) } }
+                Button(tr("Показать адрес из Связки ключей", "Show address from Keychain")) { Task { await model.revealEndpoint(kind) } }
             }
-            Button("Забыть профиль…") { forgetting = kind }
+            Button(tr("Забыть профиль…", "Forget profile…")) { forgetting = kind }
         }
         .buttonStyle(.link)
         .font(.caption)
     }
 
     private func removeButton(for kind: ManagedProxyKind) -> some View {
-        Button("Удалить с VPS…") {
+        Button(tr("Удалить с VPS…", "Remove from VPS…")) {
             vpsAction = VPSAction(kind: kind, operation: .remove)
         }
         .font(.callout)
         .buttonStyle(.borderless)
         .fixedSize()
-        .help("Сначала лаунчер покажет скрипт и попросит подтвердить удаление.")
-        .accessibilityLabel("Удалить \(kind.title) с VPS")
+        .help(tr("Сначала лаунчер покажет скрипт и попросит подтвердить удаление.", "The launcher will show the script and ask you to confirm removal first."))
+        .accessibilityLabel(tr("Удалить \(kind.title) с VPS", "Remove \(kind.title) from the VPS"))
         .accessibilityIdentifier("remove-vps-\(kind.rawValue)")
     }
 
     private func profileLinkField(_ link: Binding<String>, prompt: String) -> some View {
-        SecureField("Ссылка подключения", text: link, prompt: Text(prompt))
+        SecureField(tr("Ссылка подключения", "Connection link"), text: link, prompt: Text(prompt))
             .labelsHidden()
-            .accessibilityLabel("Ссылка подключения")
+            .accessibilityLabel(tr("Ссылка подключения", "Connection link"))
             .frame(minWidth: 140)
     }
 
     private func importButton(_ kind: ManagedProxyKind, link: Binding<String>) -> some View {
-        Button("Импортировать") { Task { await model.importProxy(kind) } }
+        Button(tr("Импортировать", "Import")) { Task { await model.importProxy(kind) } }
             .fixedSize()
             .disabled(link.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
@@ -291,39 +291,41 @@ struct LauncherView: View {
             Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
             Menu {
                 if allowsEmpty {
-                    Button("Не использовать") { action(nil) }
+                    Button(tr("Не использовать", "None")) { action(nil) }
                 }
                 ForEach(options, id: \.self) { mode in
                     Button {
                         action(mode)
                     } label: {
                         if selection == mode {
-                            Label(mode.rawValue, systemImage: "checkmark")
+                            Label(mode.title, systemImage: "checkmark")
                         } else {
-                            Text(mode.rawValue)
+                            Text(mode.title)
                         }
                     }
                 }
             } label: {
                 if let selection {
-                    Label(selection.rawValue, systemImage: selection.selectionSymbol)
+                    Label(selection.title, systemImage: selection.selectionSymbol)
                         .font(.body.weight(.medium))
                 } else {
-                    Text("Не используется").font(.body.weight(.medium))
+                    Text(tr("Не используется", "Not in use")).font(.body.weight(.medium))
                 }
             }
             .menuStyle(.borderedButton)
             .menuIndicator(.visible)
             .fixedSize()
             .accessibilityLabel(title)
-            .accessibilityValue(selection?.rawValue ?? "Не используется")
+            .accessibilityValue(selection?.title ?? tr("Не используется", "Not in use"))
         }
     }
 
     private var advancedSettings: some View {
-        SettingsSection(title: "Дополнительно", symbol: "slider.horizontal.3", identifier: "advanced-section",
+        SettingsSection(title: tr("Дополнительно", "Advanced"), symbol: "slider.horizontal.3", identifier: "advanced-section",
                         isExpanded: $showingAdvancedSettings) {
             VStack(alignment: .leading, spacing: 12) {
+                LanguagePicker()
+                Divider()
                 ReconnectSettings(model: model)
                 Divider()
                 fallbackSettings
@@ -332,11 +334,11 @@ struct LauncherView: View {
                 Divider()
                 RouteDiagnosticsView(model: model)
                 Divider()
-                Toggle("Проверять обновления при запуске", isOn: $checkAtLaunch)
-                Text("Проверка идёт через GitHub вне туннеля редактора. GitHub увидит IP подключения. Установка только по кнопке «Обновить».")
+                Toggle(tr("Проверять обновления при запуске", "Check for updates at launch"), isOn: $checkAtLaunch)
+                Text(tr("Проверка идёт через GitHub вне туннеля редактора. GitHub увидит IP подключения. Установка только по кнопке «Обновить».", "Checks contact GitHub outside the editor tunnel. GitHub sees your IP address. Installation requires clicking Update."))
                     .font(.caption).foregroundStyle(.secondary)
                 HStack {
-                    Button("Проверить сейчас") { updates.check() }
+                    Button(tr("Проверить сейчас", "Check now")) { updates.check() }
                         .disabled(updates.busy || updates.available != nil)
                     if updates.busy { ProgressView().controlSize(.small) }
                     else { Text(updates.status).font(.caption) }
@@ -351,11 +353,11 @@ struct LauncherView: View {
         let order = model.configuredFallbackOrder.filter(available.contains)
         let locked = routeSettingsLocked || model.keepsLauncherOpen
         let guidance = model.mode.isSSH
-            ? (locked ? "Отключи прокси, чтобы настроить Shadowsocks или Hysteria 2 на VPS."
-               : "Сначала настрой Shadowsocks или Hysteria 2 на VPS.")
-            : "Сначала настрой другое подключение."
+            ? (locked ? tr("Отключи прокси, чтобы настроить Shadowsocks или Hysteria 2 на VPS.", "Disconnect the proxy to set up Shadowsocks or Hysteria 2 on your VPS.")
+               : tr("Сначала настрой Shadowsocks или Hysteria 2 на VPS.", "Set up Shadowsocks or Hysteria 2 on your VPS first."))
+            : tr("Сначала настрой другое подключение.", "Set up another connection first.")
         return VStack(alignment: .leading, spacing: 8) {
-            Toggle("Использовать резерв", isOn: Binding(
+            Toggle(tr("Использовать резерв", "Use fallback"), isOn: Binding(
                 get: { !order.isEmpty },
                 set: { model.fallbackOrder = $0 ? Array(available.prefix(2)) : [] }
             ))
@@ -374,7 +376,7 @@ struct LauncherView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(guidance).font(.callout).fixedSize(horizontal: false, vertical: true)
                     if model.mode.isSSH {
-                        Button("Перейти к настройке резерва", action: showReserveSetup)
+                        Button(tr("Перейти к настройке резерва", "Set up fallback"), action: showReserveSetup)
                             .buttonStyle(.link)
                     }
                 }
@@ -387,7 +389,7 @@ struct LauncherView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if model.mode.isSSH {
-                    Button("Перейти к настройке резерва", action: showReserveSetup)
+                    Button(tr("Перейти к настройке резерва", "Set up fallback"), action: showReserveSetup)
                     .buttonStyle(.link)
                     .help(guidance)
                     .accessibilityIdentifier("show-reserve-setup")
@@ -396,14 +398,14 @@ struct LauncherView: View {
             if let first = order.first {
                 VStack(alignment: .leading, spacing: 8) {
                     let second = order.dropFirst().first
-                    connectionMenu("Первый резерв", selection: first, options: available) {
+                    connectionMenu(tr("Первый резерв", "First fallback"), selection: first, options: available) {
                         guard let mode = $0 else { return }
                         let next = mode == second ? first : second
                         model.fallbackOrder = [mode] + [next].compactMap { $0 }
                     }
                     .accessibilityIdentifier("fallback-mode")
                     if available.count > 1 {
-                        connectionMenu("Второй резерв", selection: second,
+                        connectionMenu(tr("Второй резерв", "Second fallback"), selection: second,
                                        options: available.filter { $0 != first }, allowsEmpty: true) {
                             model.fallbackOrder = [first] + [$0].compactMap { $0 }
                         }
@@ -416,7 +418,7 @@ struct LauncherView: View {
                         Text("\(route.title) · \(endpoint)").font(.caption).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                Text("После основного маршрута лаунчер пробует резервы по порядку.")
+                Text(tr("После основного маршрута лаунчер пробует резервы по порядку.", "If the primary route fails, the launcher tries the fallback routes in order."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -432,17 +434,17 @@ struct LauncherView: View {
     }
 
     private var bypassSettings: some View {
-        DisclosureGroup("Адреса без прокси", isExpanded: $editingBypassHosts) {
+        DisclosureGroup(tr("Адреса без прокси", "Bypass proxy for"), isExpanded: $editingBypassHosts) {
             VStack(alignment: .leading, spacing: 6) {
-                TextField("Например, *.example.test, dev.local", text: $model.bypassHostsText, axis: .vertical)
+                TextField(tr("Например, *.example.test, dev.local", "Example: *.example.test, dev.local"), text: $model.bypassHostsText, axis: .vertical)
                     .lineLimit(1...3)
-                    .accessibilityLabel("Адреса без прокси")
-                Text("Укажи домены или IP через запятую. *.example.test включает сам домен и все поддомены. Некоторые команды, включая curl, также пропускают поддомены без звёздочки. Изменения применятся при следующем запуске Antigravity.")
+                    .accessibilityLabel(tr("Адреса без прокси", "Bypass proxy for"))
+                Text(tr("Укажи домены или IP через запятую. *.example.test включает сам домен и все поддомены. Некоторые команды, включая curl, также пропускают поддомены без звёздочки. Изменения применятся при следующем запуске Antigravity.", "Separate domains or IP addresses with commas. *.example.test includes the domain and all its subdomains. Some tools, including curl, also bypass subdomains without an asterisk. Changes apply the next time you launch Antigravity."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if model.bypassHosts == nil {
-                    Text("Укажи домен, IP или зону вида *.example.test. Убери протокол, порт и исключения, охватывающие вход или API Antigravity.")
+                    Text(tr("Укажи домен, IP или зону вида *.example.test. Убери протокол, порт и исключения, охватывающие вход или API Antigravity.", "Enter a domain, IP address or wildcard such as *.example.test. Remove schemes, ports and rules that include Antigravity sign-in or API endpoints."))
                         .font(.callout)
                         .foregroundStyle(.red)
                 }
@@ -457,7 +459,7 @@ struct LauncherView: View {
             HStack(alignment: .top) {
                 Label(warning, systemImage: "exclamationmark.triangle")
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Скрыть") { model.cleanupWarning = nil }
+                Button(tr("Скрыть", "Hide")) { model.cleanupWarning = nil }
             }.font(.callout)
         }
         if !model.notice.isEmpty {
@@ -467,7 +469,7 @@ struct LauncherView: View {
                 .textSelection(.enabled)
         }
         if model.proxyPort != nil, model.appRunning, !model.launchedHere {
-            Text("Закрой Antigravity через ⌘Q и открой его кнопкой «Запустить через прокси».")
+            Text(tr("Закрой Antigravity через ⌘Q и открой его кнопкой «Запустить через прокси».", "Quit Antigravity with ⌘Q, then click Launch via proxy."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -488,45 +490,45 @@ struct LauncherView: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .controlSize(.large)
-        .confirmationDialog("Завершить приостановленный Antigravity?", isPresented: $confirmForceClose) {
-            Button("Завершить Antigravity", role: .destructive) { model.closeClient(forcePaused: true) }
-            Button("Отмена", role: .cancel) {}
+        .confirmationDialog(tr("Завершить приостановленный Antigravity?", "Force quit paused Antigravity?"), isPresented: $confirmForceClose) {
+            Button(tr("Завершить Antigravity", "Force quit Antigravity"), role: .destructive) { model.closeClient(forcePaused: true) }
+            Button(tr("Отмена", "Cancel"), role: .cancel) {}
         } message: {
-            Text("Несохранённые изменения могут потеряться. Чтобы сохранить их, переподключи прокси и закрой Antigravity обычным способом.")
+            Text(tr("Несохранённые изменения могут потеряться. Чтобы сохранить их, переподключи прокси и закрой Antigravity обычным способом.", "You may lose unsaved changes. To save them, reconnect the proxy and quit Antigravity normally."))
         }
     }
 
     @ViewBuilder private var secondaryAction: some View {
         if model.launchedHere {
-            Button("Закрыть Antigravity") {
+            Button(tr("Закрыть Antigravity", "Quit Antigravity")) {
                 if model.clientPaused { confirmForceClose = true }
                 else { model.closeClient() }
             }
             .disabled(model.isBusy)
-            .help("После закрытия Antigravity можно выйти из лаунчера.")
+            .help(tr("После закрытия Antigravity можно выйти из лаунчера.", "You can quit the launcher once Antigravity closes."))
             .accessibilityIdentifier("close-antigravity")
         } else if model.proxyPort != nil {
-            Button("Отключить прокси") { model.disconnect() }
+            Button(tr("Отключить прокси", "Disconnect proxy")) { model.disconnect() }
                 .disabled(model.isBusy || model.keepsLauncherOpen)
         } else if !model.appInstalled {
-            Link("Скачать Antigravity", destination: downloadURL)
+            Link(tr("Скачать Antigravity", "Download Antigravity"), destination: downloadURL)
         }
     }
 
     @ViewBuilder private var primaryAction: some View {
         if model.reconnectProgress != nil {
-            Button("Остановить попытки") { model.cancelReconnect() }
+            Button(tr("Остановить попытки", "Stop retrying")) { model.cancelReconnect() }
                 .accessibilityIdentifier("cancel-reconnect")
         } else if model.proxyPort == nil {
-            Button(model.interruption == nil ? "Подключить прокси" : "Переподключить", action: connect)
+            Button(model.interruption == nil ? tr("Подключить прокси", "Connect proxy") : tr("Переподключить", "Reconnect"), action: connect)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canConnect(password: model.ssh.password))
                 .accessibilityIdentifier("connect-proxy")
         } else if !model.appInstalled {
-            Link("Скачать Antigravity", destination: downloadURL)
+            Link(tr("Скачать Antigravity", "Download Antigravity"), destination: downloadURL)
         } else if !model.launchedHere {
-            Button("Запустить через прокси") { Task { await model.launch() } }
+            Button(tr("Запустить через прокси", "Launch via proxy")) { Task { await model.launch() } }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canLaunch)
@@ -584,7 +586,7 @@ private struct SettingsSection<Content: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(isExpanded ? "Развёрнуто" : "Свёрнуто")
+            .accessibilityValue(isExpanded ? tr("Развёрнуто", "Expanded") : tr("Свёрнуто", "Collapsed"))
             .accessibilityIdentifier(identifier)
 
             if isExpanded {
@@ -646,16 +648,16 @@ struct ReconnectSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("Переподключаться автоматически", isOn: $model.autoReconnectEnabled)
+            Toggle(tr("Переподключаться автоматически", "Reconnect automatically"), isOn: $model.autoReconnectEnabled)
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("auto-reconnect")
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Попыток на маршрут").font(.callout).foregroundStyle(.secondary)
+                Text(tr("Попыток на маршрут", "Attempts per route")).font(.callout).foregroundStyle(.secondary)
                 Spacer(minLength: 4)
-                Picker("Попыток на маршрут", selection: $model.autoReconnectLimit) {
+                Picker(tr("Попыток на маршрут", "Attempts per route"), selection: $model.autoReconnectLimit) {
                     ForEach(LauncherModel.reconnectLimits, id: \.self) {
                         Text(String($0)).tag($0)
                     }
@@ -669,7 +671,7 @@ struct ReconnectSettings: View {
             }
             if (model.mode == .password || model.configuredFallbackOrder.contains(.password)) &&
                 (model.autoReconnectEnabled || !model.configuredFallbackOrder.isEmpty) {
-                Text("Для повторного входа лаунчер держит пароль в памяти до отключения или окончания попыток. Сохранять его в Связке ключей необязательно.")
+                Text(tr("Для повторного входа лаунчер держит пароль в памяти до отключения или окончания попыток. Сохранять его в Связке ключей необязательно.", "The launcher keeps your password in memory until you disconnect or retries end. Saving it in Keychain is optional."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

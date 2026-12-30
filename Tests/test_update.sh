@@ -63,7 +63,7 @@ attempt() {
     cat install/result; echo
     wait "$pid" || true
     if [[ $1 == reject ]]; then
-        grep -Fq "Ошибка обновления ($2)" install/result
+        grep -Fq -e "Ошибка обновления ($2)" -e "Update error ($2)" install/result
         [[ $(plutil -extract CFBundleVersion raw "$info") == 1 ]]
     else
         grep -q '^restarted ' install/result

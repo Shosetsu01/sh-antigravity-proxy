@@ -441,7 +441,7 @@ enum SessionChecks {
         await model.monitorProxy(now: now + .seconds(120))
         try await eventually("Лимит попыток не привёл к уведомлению") { model.reconnectProgress == nil && !notifications.isEmpty }
         precondition(model.proxyPort == nil && checks.withLock { $0 } == before + 7)
-        precondition(notifications.count == 1 && notifications[0].contains("5 попыток") && model.connectionError != nil)
+        precondition(notifications.count == 1 && notifications[0].contains(tr("5 попыток", "5 attempts")) && model.connectionError != nil)
         print("Ожидание проверки маршрута, автоповторы без уведомления, лимит и итоговое уведомление проверены.")
     }
 }

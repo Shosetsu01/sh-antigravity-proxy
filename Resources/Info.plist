@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>ru</string>
+    <string>en</string>
     <key>CFBundleExecutable</key>
     <string>AntigravityProxy</string>
     <key>CFBundleIdentifier</key>
@@ -45,7 +45,7 @@
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Доступ нужен приложению Antigravity для диктовки и голосового режима при запуске через прокси.</string>
+    <string>Antigravity uses the microphone for dictation and voice conversations when launched through the proxy.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
 </dict>

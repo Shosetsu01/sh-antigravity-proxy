@@ -5,25 +5,25 @@ struct RouteDiagnosticsView: View {
     @State private var expanded = false
 
     var body: some View {
-        DisclosureGroup("Диагностика маршрута", isExpanded: $expanded) {
+        DisclosureGroup(tr("Диагностика маршрута", "Route diagnostics"), isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 8) {
-                LabeledContent("Через прокси", value: String(model.routeStats.proxied))
-                LabeledContent("По исключениям", value: String(model.routeStats.direct))
-                LabeledContent("Отклонено по лимиту", value: String(model.routeStats.limited))
-                Text("Только соединения, которые принял лаунчер за сеанс Antigravity. Прямые запросы других программ здесь не видны. Адреса и содержимое не записываются.")
+                LabeledContent(tr("Через прокси", "Via proxy"), value: String(model.routeStats.proxied))
+                LabeledContent(tr("По исключениям", "Bypassed"), value: String(model.routeStats.direct))
+                LabeledContent(tr("Отклонено по лимиту", "Over limit"), value: String(model.routeStats.limited))
+                Text(tr("Только соединения, которые принял лаунчер за сеанс Antigravity. Прямые запросы других программ здесь не видны. Адреса и содержимое не записываются.", "Only connections accepted by the launcher during this Antigravity session are counted. Direct requests from other apps are not visible. Addresses and content are not recorded."))
                     .foregroundStyle(.secondary)
                 Divider()
-                Text("Проверка HTTPS").fontWeight(.medium)
+                Text(tr("Проверка HTTPS", "HTTPS check")).fontWeight(.medium)
                 TextField(ProxyTransport.healthHost, text: $model.probeDomain)
-                    .accessibilityLabel("Домен проверки HTTPS")
+                    .accessibilityLabel(tr("Домен проверки HTTPS", "HTTPS probe domain"))
                     .disabled(model.isBusy || model.isInstalling || model.proxyPort != nil || model.reconnectProgress != nil)
                 if !ProxyTransport.validProbeHost(model.probeHost) {
-                    Text("Введи домен без протокола и порта или очисти поле.").foregroundStyle(.red)
+                    Text(tr("Введи домен без протокола и порта или очисти поле.", "Enter a domain without a scheme or port, or clear this field.")).foregroundStyle(.red)
                 }
-                Text("Раз в 10 секунд через прокси запрашивается /generate_204. Свой сервер должен отвечать на HEAD кодом 204. Пустое поле возвращает проверку Google.")
+                Text(tr("Раз в 10 секунд через прокси запрашивается /generate_204. Свой сервер должен отвечать на HEAD кодом 204. Пустое поле возвращает проверку Google.", "The proxy requests /generate_204 every 10 seconds. A custom host must return HTTP 204 for HEAD requests. Clear the field to use Google."))
                     .foregroundStyle(.secondary)
                 if let result = model.lastProbe {
-                    Text("Последняя проверка · " + result)
+                    Text(tr("Последняя проверка · ", "Last check · ") + result)
                 }
             }
             .font(.callout)

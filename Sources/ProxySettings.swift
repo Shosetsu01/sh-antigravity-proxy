@@ -60,7 +60,7 @@ actor VPSKeychain {
         let data = try JSONEncoder().encode(Entry(profile: profile, password: password))
         var item = query
         item[kSecValueData as String] = data
-        item[kSecAttrLabel as String] = "Antigravity Proxy — пароль VPS"
+        item[kSecAttrLabel as String] = tr("Antigravity Proxy — пароль VPS", "Antigravity Proxy — VPS password")
         var status = SecItemAdd(item as CFDictionary, nil)
         if status == errSecDuplicateItem {
             status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
@@ -137,9 +137,9 @@ struct SSHDraft {
     private var remotePort: UInt16? { ProxyTransport.sshPort(sshPort.trimmingCharacters(in: .whitespacesAndNewlines)) }
 
     var passwordFormError: String? {
-        if !address.isEmpty, !ProxyTransport.validSSHAddress(address) { return "В поле адреса нужен только IP или домен сервера." }
-        if !login.isEmpty, !ProxyTransport.validSSHLogin(login) { return "В поле логина нужно только имя пользователя, например root." }
-        if remotePort == nil { return "Порт SSH должен быть числом от 1 до 65535." }
+        if !address.isEmpty, !ProxyTransport.validSSHAddress(address) { return tr("В поле адреса нужен только IP или домен сервера.", "Enter only the server IP address or domain.") }
+        if !login.isEmpty, !ProxyTransport.validSSHLogin(login) { return tr("В поле логина нужно только имя пользователя, например root.", "Enter only the username, such as root.") }
+        if remotePort == nil { return tr("Порт SSH должен быть числом от 1 до 65535.", "The SSH port must be a number from 1 to 65535.") }
         return nil
     }
 

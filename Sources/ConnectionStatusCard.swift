@@ -52,7 +52,7 @@ struct ConnectionStatusCard: View {
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
                     if !statistics.isActive {
-                        Text("Последнее подключение")
+                        Text(tr("Последнее подключение", "Last connection"))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if statistics.isActive {
@@ -71,8 +71,8 @@ struct ConnectionStatusCard: View {
     private var routeTitle: some View {
         let mode = model.reconnectProgress?.mode ?? model.activeMode ?? model.mode
         let title: String = switch mode {
-        case .password, .key: "SSH-прокси"
-        case .local, .shadowsocks, .hysteria: mode.rawValue
+        case .password, .key: tr("SSH-прокси", "SSH proxy")
+        case .local, .shadowsocks, .hysteria: mode.title
         }
         return Text(title)
             .font(.headline)
@@ -83,15 +83,15 @@ struct ConnectionStatusCard: View {
     private var badge: some View {
         let state: (text: String, icon: String?, color: Color)
         if let progress = model.reconnectProgress {
-            state = ("Попытка \(progress.attempt) из \(progress.limit)", nil, .orange)
+            state = (tr("Попытка \(progress.attempt) из \(progress.limit)", "Attempt \(progress.attempt) of \(progress.limit)"), nil, .orange)
         } else if model.connectionPhase != nil {
-            state = ("Подключение…", nil, .accentColor)
+            state = (tr("Подключение…", "Connecting…"), nil, .accentColor)
         } else if model.interruption != nil {
-            state = ("Связь потеряна", "exclamationmark.triangle.fill", .orange)
+            state = (tr("Связь потеряна", "Connection lost"), "exclamationmark.triangle.fill", .orange)
         } else if model.proxyPort != nil && model.connectionStatistics?.isActive == true {
-            state = ("Подключён", "checkmark.circle.fill", .green)
+            state = (tr("Подключён", "Connected"), "checkmark.circle.fill", .green)
         } else {
-            state = ("Не подключён", "circle", .secondary)
+            state = (tr("Не подключён", "Disconnected"), "circle", .secondary)
         }
         return HStack(spacing: 4) {
             if let icon = state.icon {
@@ -109,9 +109,9 @@ struct ConnectionStatusCard: View {
     }
 
     private var editorStatus: String {
-        if model.clientPaused { return "на паузе" }
-        if model.appRunning { return model.launchedHere ? "запущен из лаунчера" : "запущен отдельно" }
-        return model.appInstalled ? "готов к запуску" : "не установлен"
+        if model.clientPaused { return tr("на паузе", "paused") }
+        if model.appRunning { return model.launchedHere ? tr("запущен из лаунчера", "started by launcher") : tr("запущен отдельно", "running separately") }
+        return model.appInstalled ? tr("готов к запуску", "ready to launch") : tr("не установлен", "not installed")
     }
 
     private func metrics(_ statistics: ConnectionStatistics) -> some View {
@@ -145,25 +145,25 @@ struct TrafficMetrics: View {
     }
 
     private var sent: some View {
-        metric("Отправлено", icon: "arrow.up", color: .blue, value: megabytes(sentBytes), unit: "МБ", id: "traffic-sent")
-            .help("Через прокси отправлено \(sentBytes.formatted(.number.locale(locale))) байт. 1 МБ = 1 000 000 байт.")
+        metric(tr("Отправлено", "Sent"), icon: "arrow.up", color: .blue, value: megabytes(sentBytes), unit: tr("МБ", "MB"), id: "traffic-sent")
+            .help(tr("Через прокси отправлено \(sentBytes.formatted(.number.locale(locale))) байт. 1 МБ = 1 000 000 байт.", "\(sentBytes.formatted(.number.locale(locale))) bytes sent through the proxy. 1 MB = 1,000,000 bytes."))
     }
 
     private var received: some View {
-        metric("Получено", icon: "arrow.down", color: .teal, value: megabytes(receivedBytes), unit: "МБ", id: "traffic-received")
-            .help("Через прокси получено \(receivedBytes.formatted(.number.locale(locale))) байт. Прямые адреса и проверки связи исключены.")
+        metric(tr("Получено", "Received"), icon: "arrow.down", color: .teal, value: megabytes(receivedBytes), unit: tr("МБ", "MB"), id: "traffic-received")
+            .help(tr("Через прокси получено \(receivedBytes.formatted(.number.locale(locale))) байт. Прямые адреса и проверки связи исключены.", "\(receivedBytes.formatted(.number.locale(locale))) bytes received through the proxy. Excludes direct connections and health checks."))
     }
 
     private var time: some View {
-        metric("Время", icon: "clock", color: .secondary,
+        metric(tr("Время", "Duration"), icon: "clock", color: .secondary,
                value: elapsed.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2))), id: "traffic-elapsed")
-            .help("Время с последнего успешного подключения.")
+            .help(tr("Время с последнего успешного подключения.", "Time since the last successful connection."))
     }
 
     @ViewBuilder private var connectionCount: some View {
         if let connections {
-            metric("Соединения", icon: "link", color: .secondary, value: connections.formatted(.number.locale(locale)), id: "traffic-connections")
-                .help("Соединения, подтверждённые SSH-сервером. Проверки связи исключены.")
+            metric(tr("Соединения", "Connections"), icon: "link", color: .secondary, value: connections.formatted(.number.locale(locale)), id: "traffic-connections")
+                .help(tr("Соединения, подтверждённые SSH-сервером. Проверки связи исключены.", "Connections confirmed by the SSH server, excluding health checks."))
         }
     }
 

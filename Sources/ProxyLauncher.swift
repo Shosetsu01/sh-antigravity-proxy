@@ -48,12 +48,12 @@ private enum SSHPasswordPrompt {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let alert = NSAlert()
-        alert.messageText = "Первое подключение к серверу"
+        alert.messageText = tr("Первое подключение к серверу", "First connection to this server")
         let details = prompt.split(separator: "\n").dropLast().joined(separator: "\n")
-        alert.informativeText = "Сверь отпечаток с панелью хостинга или консолью VPS.\n\n\(details)"
+        alert.informativeText = tr("Сверь отпечаток с панелью хостинга или консолью VPS.\n\n\(details)", "Compare the fingerprint with the one in your hosting panel or VPS console.\n\n\(details)")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Отпечаток совпадает").keyEquivalent = ""
-        alert.addButton(withTitle: "Отмена")
+        alert.addButton(withTitle: tr("Отпечаток совпадает", "Fingerprint matches")).keyEquivalent = ""
+        alert.addButton(withTitle: tr("Отмена", "Cancel"))
         app.activate()
         guard alert.runModal() == .alertFirstButtonReturn else { return EXIT_FAILURE }
         print("yes")
@@ -68,6 +68,10 @@ struct ProxyLauncherApp: App {
     var body: some Scene {
         Window("Antigravity Proxy", id: "launcher") {
             LauncherView(model: model)
+                .environment(\.locale, AppLanguage.shared.locale)
+                .onChange(of: AppLanguage.shared.selection) { _, _ in
+                    LauncherLifecycle.registerNotificationActions()
+                }
                 .modifier(LauncherDismissBehavior(locked: model.keepsLauncherOpen || model.isInstalling))
                 .onAppear {
                     lifecycle.model = model

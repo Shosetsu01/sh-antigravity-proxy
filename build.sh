@@ -50,6 +50,12 @@ swift_flags=(
 )
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$assets"
 cp "$plist" "$app/Contents/Info.plist"
+for language in en ru; do
+    strings="$resources_dir/$language.lproj/InfoPlist.strings"
+    plutil -lint "$strings"
+    mkdir -p "$app/Contents/Resources/$language.lproj"
+    cp "$strings" "$app/Contents/Resources/$language.lproj/"
+done
 cp "$repo_dir/LICENSE" "$app/Contents/Resources/LICENSE.txt"
 sdk=$(bash "$repo_dir/scripts/sparkle.sh")
 framework="$app/Contents/Frameworks/Sparkle.framework"
@@ -71,7 +77,7 @@ bash "$repo_dir/scripts/bundle-proxy-clients.sh" "$app" "$build_root/proxy-clien
 
 /usr/bin/xcrun actool "$resources_dir/AppIcon.icon" --compile "$assets" --output-format human-readable-text \
     --output-partial-info-plist "$assets/icon-info.plist" --app-icon AppIcon \
-    --include-all-app-icons --enable-on-demand-resources NO --development-region ru \
+    --include-all-app-icons --enable-on-demand-resources NO --development-region en \
     --target-device mac --minimum-deployment-target "$minimum_macos" --platform macosx
 cp "$assets/AppIcon.icns" "$assets/Assets.car" "$app/Contents/Resources/"
 

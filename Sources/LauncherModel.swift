@@ -22,7 +22,15 @@ final class LauncherModel {
             }
         }
 
-        var title: String { rawValue }
+        // Keep the original raw values for persisted connection and fallback settings.
+        var title: String {
+            switch self {
+            case .password: tr(rawValue, "VPS password")
+            case .key: tr(rawValue, "SSH key or profile")
+            case .local: tr(rawValue, "Local SOCKS5")
+            case .shadowsocks, .hysteria: rawValue
+            }
+        }
         var isSSH: Bool { self == .password || self == .key }
     }
 
@@ -199,7 +207,7 @@ final class LauncherModel {
         self.verifyProfile = verifyProfile
         managedEndpoints = defaults.dictionary(forKey: "managedEndpoints") as? [String: String] ?? [:]
         if let healthCheck {
-            self.healthFailure = { port, _ in healthCheck(port) ? nil : "Проверка соединения через прокси не прошла." }
+            self.healthFailure = { port, _ in healthCheck(port) ? nil : tr("Проверка соединения через прокси не прошла.", "The proxy connection check failed.") }
         } else {
             self.healthFailure = ProxyTransport.proxyCheckFailure
         }
@@ -217,7 +225,7 @@ final class LauncherModel {
         routeBindings = defaults.array(forKey: "fallbackRouteBindings") as? [[String]] ?? []
         if defaults.object(forKey: "fallbackRouteBindings") == nil,
            !(defaults.stringArray(forKey: "fallbackProxyOrder") ?? []).isEmpty {
-            notice = "После обновления выбери резерв заново в разделе «Дополнительно». Проверь адрес каждого сервера."
+            notice = tr("После обновления выбери резерв заново в разделе «Дополнительно». Проверь адрес каждого сервера.", "Select your fallback routes again under Advanced after updating. Check each server address.")
         }
         managedKinds = Set((defaults.stringArray(forKey: "savedManagedProxyKinds") ?? []).compactMap(ManagedProxyKind.init(rawValue:)))
         let storedLimit = defaults.integer(forKey: Self.reconnectLimitKey)
@@ -294,12 +302,12 @@ final class LauncherModel {
         do {
             let link = kind == .shadowsocks ? shadowsocksLink : hysteriaLink
             let profile = try RemoteProxyProfile.parse(link, kind: kind)
-            connectionPhase = "Проверяю маршрут через \(profile.endpoint)…"
+            connectionPhase = tr("Проверяю маршрут через \(profile.endpoint)…", "Checking the route through \(profile.endpoint)…")
             defer { connectionPhase = nil }
             try await verifyRoute(profile)
             try await remember(profile)
             if kind == .shadowsocks { shadowsocksLink = "" } else { hysteriaLink = "" }
-            notice = "Подключение \(kind.title) сохранено в Связке ключей."
+            notice = tr("Подключение \(kind.title) сохранено в Связке ключей.", "Saved the \(kind.title) connection in Keychain.")
         } catch {
             connectionError = error.localizedDescription
         }
@@ -316,7 +324,7 @@ final class LauncherModel {
 
     private func remember(_ profile: RemoteProxyProfile) async throws {
         do { try await managedKeychain.save(profile) }
-        catch { throw LauncherError.message("Связка ключей не сохранила профиль. Подключение не заменено.") }
+        catch { throw LauncherError.message(tr("Связка ключей не сохранила профиль. Подключение не заменено.", "Could not save the profile in Keychain. The existing connection is unchanged.")) }
         invalidateRoute(profile.kind)
         installedProfiles[profile.kind] = profile
         managedKinds.insert(profile.kind)
@@ -339,7 +347,7 @@ final class LauncherModel {
         isBusy = true
         defer { isBusy = false }
         guard let saved = try? await managedKeychain.profile(for: kind) else {
-            connectionError = "Не удалось прочитать профиль из Связки ключей."
+            connectionError = tr("Не удалось прочитать профиль из Связки ключей.", "Could not read the profile from Keychain.")
             return
         }
         managedEndpoints[kind.rawValue] = saved.endpoint
@@ -362,7 +370,7 @@ final class LauncherModel {
         installationError = nil
         do {
             guard let port = UInt16(port.trimmingCharacters(in: .whitespacesAndNewlines)), port >= 1024 else {
-                throw LauncherError.message("Укажи порт от 1024 до 65535.")
+                throw LauncherError.message(tr("Укажи порт от 1024 до 65535.", "Enter a port from 1024 to 65535."))
             }
             let script = try VPSInstaller.script(for: operation)
             let removalTarget: (host: String, credentialSHA256: String)?
@@ -371,10 +379,10 @@ final class LauncherModel {
                 if let profile = installedProfiles[kind] { saved = profile }
                 else { saved = try? await managedKeychain.profile(for: kind) }
                 guard let saved else {
-                    throw LauncherError.message("Сохранённый профиль недоступен. Проверь Связку ключей.")
+                    throw LauncherError.message(tr("Сохранённый профиль недоступен. Проверь Связку ключей.", "Saved profile unavailable. Check Keychain."))
                 }
                 guard saved.port == port else {
-                    throw LauncherError.message("Для удаления укажи порт сохранённого подключения — \(saved.port).")
+                    throw LauncherError.message(tr("Для удаления укажи порт сохранённого подключения — \(saved.port).", "To remove this service, enter the saved port (\(saved.port))."))
                 }
                 let digest = SHA256.hash(data: Data((saved.secret + "\n").utf8))
                 removalTarget = (saved.host, digest.map { String(format: "%02x", $0) }.joined())
@@ -388,20 +396,20 @@ final class LauncherModel {
             switch sshMode {
             case .password:
                 guard let server = draft.currentVPS, password.isEmpty ? hasSavedPassword(for: draft) : ProxyTransport.validSSHPassword(password) else {
-                    throw LauncherError.message("Проверь адрес, логин и пароль для SSH.")
+                    throw LauncherError.message(tr("Проверь адрес, логин и пароль для SSH.", "Check the SSH address, username and password."))
                 }
                 if let expectedHost = removalTarget?.host, expectedHost.caseInsensitiveCompare(server.address) != .orderedSame {
-                    throw LauncherError.message("Сохранённый профиль указывает на \(expectedHost). Введи SSH-данные этого VPS.")
+                    throw LauncherError.message(tr("Сохранённый профиль указывает на \(expectedHost). Введи SSH-данные этого VPS.", "The saved profile points to \(expectedHost). Enter the SSH credentials for that VPS."))
                 }
                 let secret = try await passwordForVPS(server, enteredPassword: password)
                 access = .password(server, secret)
                 target = "\(server.login)@\(server.address):\(server.port)"
             case .key:
-                guard ProxyTransport.validSSHHost(profile) else { throw LauncherError.message("Укажи SSH-профиль или адрес.") }
+                guard ProxyTransport.validSSHHost(profile) else { throw LauncherError.message(tr("Укажи SSH-профиль или адрес.", "Enter an SSH profile or address.")) }
                 access = .key(profile, draft.sshKey)
                 target = profile
             default:
-                throw LauncherError.message("Выбери пароль VPS или SSH-ключ.")
+                throw LauncherError.message(tr("Выбери пароль VPS или SSH-ключ.", "Choose a VPS password or SSH key."))
             }
             installationAccess = access
             installation = .init(script: script, target: target, kind: kind, port: port, operation: operation, removalTarget: removalTarget)
@@ -415,7 +423,7 @@ final class LauncherModel {
               let installation, let access = installationAccess else { return }
         isInstalling = true
         installationError = nil
-        installationProgress = ["Подключаюсь к VPS по SSH…"]
+        installationProgress = [tr("Подключаюсь к VPS по SSH…", "Connecting to the VPS over SSH…")]
         defer { isInstalling = false; installationAccess = nil }
         do {
             if installation.operation == .remove {
@@ -425,16 +433,16 @@ final class LauncherModel {
             let profile = try await VPSInstaller.install(kind: installation.kind, port: installation.port, access: access, script: installation.script) {
                 self.installationProgress.append($0)
             }
-            installationProgress.append("Проверяю маршрут с этого Mac…")
+            installationProgress.append(tr("Проверяю маршрут с этого Mac…", "Checking the route from this Mac…"))
             do {
                 try await verifyRoute(profile)
             } catch {
                 let transport = profile.kind == .hysteria ? "UDP" : "TCP"
-                throw LauncherError.message("Сервис запущен, но проверка с Mac не прошла. \(error.localizedDescription) Проверь порт \(profile.port)/\(transport).")
+                throw LauncherError.message(tr("Сервис запущен, но проверка с Mac не прошла. \(error.localizedDescription) Проверь порт \(profile.port)/\(transport).", "The service is running, but the check from this Mac failed. \(error.localizedDescription) Check port \(profile.port)/\(transport)."))
             }
-            installationProgress.append("Сервис запущен, маршрут проверен.")
+            installationProgress.append(tr("Сервис запущен, маршрут проверен.", "Service running. Route verified."))
             try await remember(profile)
-            notice = "Профиль \(profile.kind.title) сохранён."
+            notice = tr("Профиль \(profile.kind.title) сохранён.", "Saved the \(profile.kind.title) profile.")
             installationProgress.append(notice)
         } catch {
             installationError = error.localizedDescription
@@ -443,7 +451,7 @@ final class LauncherModel {
 
     private func removePreparedProxy(_ installation: VPSInstallation, access: VPSInstaller.Access) async throws {
         guard let removalTarget = installation.removalTarget else {
-            throw LauncherError.message("Не удалось подтвердить адрес сохранённого подключения.")
+            throw LauncherError.message(tr("Не удалось подтвердить адрес сохранённого подключения.", "Could not confirm the saved connection address."))
         }
         let kind = installation.kind
         try await VPSInstaller.remove(kind: kind, port: installation.port, access: access,
@@ -453,13 +461,13 @@ final class LauncherModel {
             self.installationProgress.append($0)
         }
         clearProfile(kind)
-        let ready = "Служба \(kind.title) удалена. Профиль исключён из подключений."
+        let ready = tr("Служба \(kind.title) удалена. Профиль исключён из подключений.", "Removed the \(kind.title) service and excluded its profile from connections.")
         installationProgress.append(ready)
         notice = ready
         do {
             try await managedKeychain.delete(kind)
         } catch {
-            installationProgress.append("Связка ключей не удалила старую запись \(kind.title). Её можно удалить вручную.")
+            installationProgress.append(tr("Связка ключей не удалила старую запись \(kind.title). Её можно удалить вручную.", "Could not delete the old \(kind.title) entry from Keychain. You can remove it manually."))
         }
     }
 
@@ -479,9 +487,9 @@ final class LauncherModel {
             try await managedKeychain.delete(kind)
             clearProfile(kind)
             connectionError = nil
-            notice = "Профиль \(kind.title) удалён с Mac. Служба на VPS не изменена."
+            notice = tr("Профиль \(kind.title) удалён с Mac. Служба на VPS не изменена.", "Removed the \(kind.title) profile from this Mac. The VPS service is unchanged.")
         } catch {
-            connectionError = "Связка ключей не удалила профиль. Попробуй ещё раз."
+            connectionError = tr("Связка ключей не удалила профиль. Попробуй ещё раз.", "Could not delete the profile from Keychain. Try again.")
         }
     }
 
@@ -509,9 +517,9 @@ final class LauncherModel {
             do {
                 try await keychain.deletePassword()
                 if let savedVPS { try saveProfile(savedVPS.profile, hasPassword: false) }
-                notice = "Сохранённый пароль удалён из Связки ключей."
+                notice = tr("Сохранённый пароль удалён из Связки ключей.", "Removed the saved password from Keychain.")
             } catch {
-                notice = "Не удалось удалить запись из Связки ключей. Её можно удалить в приложении «Связка ключей»."
+                notice = tr("Не удалось удалить запись из Связки ключей. Её можно удалить в приложении «Связка ключей».", "Could not remove the entry from Keychain. You can delete it in Keychain Access.")
             }
         }
     }
@@ -548,9 +556,9 @@ final class LauncherModel {
             if let sessionActivity { ProcessInfo.processInfo.endActivity(sessionActivity); self.sessionActivity = nil }
             if interruption == nil {
                 switch client.process.terminationStatus {
-                case 0: notice = "Antigravity закрыт."
-                case ManagedClient.signatureFailure: notice = "Не удалось проверить подпись Google. Проверь установку Antigravity в Программах."
-                case let status: notice = "Antigravity завершился с кодом \(status)."
+                case 0: notice = tr("Antigravity закрыт.", "Antigravity closed.")
+                case ManagedClient.signatureFailure: notice = tr("Не удалось проверить подпись Google. Проверь установку Antigravity в Программах.", "Could not verify the Google signature. Check the Antigravity installation in Applications.")
+                case let status: notice = tr("Antigravity завершился с кодом \(status).", "Antigravity exited with code \(status).")
                 }
             }
         }
@@ -575,7 +583,7 @@ final class LauncherModel {
         let secret = await loadConnectionInputs(password: password, modes: [primary] + reserves)
         do {
             guard hasConnectionInput(primary, password: secret) else {
-                throw SSHFailure(message: "Заполни данные для подключения «\(primary.title)».", requiresUser: true)
+                throw SSHFailure(message: tr("Заполни данные для подключения «\(primary.title)».", "Enter the connection details for \(primary.title)."), requiresUser: true)
             }
             try await connectOnce(using: primary, password: secret, automatic: false, usesKeychain: password.isEmpty)
         } catch {
@@ -606,7 +614,7 @@ final class LauncherModel {
 
     private func connectOnce(using target: Mode, password: String, automatic: Bool, usesKeychain: Bool = false) async throws {
         isBusy = true
-        connectionPhase = target.isSSH ? "Открываю SSH-туннель…" : "Подключаю \(target.title)…"
+        connectionPhase = target.isSSH ? tr("Открываю SSH-туннель…", "Opening SSH tunnel…") : tr("Подключаю \(target.title)…", "Connecting to \(target.title)…")
         notice = ""
         if !automatic { connectionError = nil }
         defer { connectionPhase = nil; isBusy = false }
@@ -616,7 +624,7 @@ final class LauncherModel {
             var vps: (server: VPSProfile, password: String)?
             switch target {
             case .password:
-                guard let currentVPS, currentVPS == connectionPasswordTarget else { throw LauncherError.message("Проверь данные VPS.") }
+                guard let currentVPS, currentVPS == connectionPasswordTarget else { throw LauncherError.message(tr("Проверь данные VPS.", "Check your VPS details.")) }
                 let secret = try await passwordForVPS(currentVPS, enteredPassword: password)
                 vps = (currentVPS, secret)
                 port = try await connectSSH(host: "\(currentVPS.login)@\(currentVPS.address)",
@@ -626,18 +634,18 @@ final class LauncherModel {
                 port = try await connectSSH(host: profile, authentication: .key(sshKey), automatic: automatic)
             case .local:
                 guard let local = ProxyTransport.localPort(localPort), await checkSOCKS(local) else {
-                    throw LauncherError.message("На указанном локальном порту не отвечает SOCKS5 без пароля. Проверь, что внешний прокси запущен.")
+                    throw LauncherError.message(tr("На указанном локальном порту не отвечает SOCKS5 без пароля. Проверь, что внешний прокси запущен.", "No passwordless SOCKS5 proxy responded on the specified local port. Check that the external proxy is running."))
                 }
                 port = local
             case .shadowsocks, .hysteria:
                 guard let kind = target.managedKind, let saved = installedProfiles[kind] else {
-                    throw SSHFailure(message: "Профиль недоступен. Проверь Связку ключей или импортируй подключение заново.", requiresUser: true)
+                    throw SSHFailure(message: tr("Профиль недоступен. Проверь Связку ключей или импортируй подключение заново.", "Profile unavailable. Check Keychain or import the connection again."), requiresUser: true)
                 }
                 port = try await connectEmbedded(saved)
             }
             try Task.checkCancellation()
             let generation = connectionGeneration
-            connectionPhase = "Проверяю маршрут через прокси…"
+            connectionPhase = tr("Проверяю маршрут через прокси…", "Checking the proxy route…")
             let routeFailure = await checkRoute(port)
             try confirmAttempt(generation: generation)
             if let routeFailure {
@@ -646,7 +654,7 @@ final class LauncherModel {
             refreshStatus()
             var saveWarning: String?
             if !automatic, let vps {
-                connectionPhase = "Сохраняю настройки подключения…"
+                connectionPhase = tr("Сохраняю настройки подключения…", "Saving connection settings…")
                 saveWarning = await saveVPS(vps.server, password: vps.password, usesKeychain: usesKeychain)
                 try confirmAttempt(generation: generation)
             }
@@ -654,7 +662,7 @@ final class LauncherModel {
             let resuming = clientPaused
             if clientPaused, let client {
                 guard let previousRouter = router else {
-                    throw LauncherError.message("Потерян локальный адрес сеанса Antigravity.")
+                    throw LauncherError.message(tr("Потерян локальный адрес сеанса Antigravity.", "Lost the local address of the Antigravity session."))
                 }
                 if !previousRouter.resume(upstreamPort: port, meter: meter) {
                     let listeningPort = previousRouter.port
@@ -667,11 +675,11 @@ final class LauncherModel {
                 refreshStatus()
                 if self.client === client {
                     guard client.process.isRunning, router?.isReady == true else {
-                        throw LauncherError.message("Локальный прокси не готов возобновить сессию.")
+                        throw LauncherError.message(tr("Локальный прокси не готов возобновить сессию.", "The local proxy is not ready to resume the session."))
                     }
                     guard client.setPaused(false) else {
                         client.finish()
-                        throw SSHFailure(message: "Не удалось возобновить Antigravity. Запусти её снова после завершения сессии.", requiresUser: true)
+                        throw SSHFailure(message: tr("Не удалось возобновить Antigravity. Запусти её снова после завершения сессии.", "Could not resume Antigravity. Relaunch it after the session ends."), requiresUser: true)
                     }
                     clientPaused = false
                     clientPort = port
@@ -689,8 +697,8 @@ final class LauncherModel {
             let restored = interruption != nil
             interruption = nil
             connectionError = nil
-            notice = restored ? (resuming && launchedHere ? "Соединение восстановлено. Antigravity продолжает работу." : "Соединение восстановлено.") : "Прокси подключён."
-            if target != mode { notice += " Работает резерв — \(target.title)." }
+            notice = restored ? (resuming && launchedHere ? tr("Соединение восстановлено. Antigravity продолжает работу.", "Connection restored. Antigravity has resumed.") : tr("Соединение восстановлено.", "Connection restored.")) : tr("Прокси подключён.", "Proxy connected.")
+            if target != mode { notice += tr(" Работает резерв — \(target.title).", " Using fallback via \(target.title).") }
             if let saveWarning { notice += " " + saveWarning }
             nextHealthCheck = .now + .seconds(10)
             previousHealthFailure = false
@@ -709,11 +717,11 @@ final class LauncherModel {
     private func confirmAttempt(generation: Int) throws {
         try Task.checkCancellation()
         guard connectionGeneration == generation else {
-            throw LauncherError.message("Попытка подключения прервана.")
+            throw LauncherError.message(tr("Попытка подключения прервана.", "Connection attempt interrupted."))
         }
         if let ssh = sshProcess, !ssh.process.isRunning { throw sshFailure(ssh.process) }
         if let embeddedProxy, !embeddedProxy.process.isRunning {
-            throw LauncherError.message(embeddedProxy.failure ?? "Процесс прокси завершился (код \(embeddedProxy.process.terminationStatus)).")
+            throw LauncherError.message(embeddedProxy.failure ?? tr("Процесс прокси завершился (код \(embeddedProxy.process.terminationStatus)).", "The proxy process exited with code \(embeddedProxy.process.terminationStatus)."))
         }
     }
 
@@ -721,7 +729,7 @@ final class LauncherModel {
         if !enteredPassword.isEmpty { return enteredPassword }
         guard let saved = try? await keychain.password(for: server) else {
             try? saveProfile(server, hasPassword: false)
-            throw SSHFailure(message: "Пароль в Связке ключей недоступен. Введи его вручную.", requiresUser: true)
+            throw SSHFailure(message: tr("Пароль в Связке ключей недоступен. Введи его вручную.", "Password unavailable in Keychain. Enter it manually."), requiresUser: true)
         }
         return saved
     }
@@ -734,13 +742,13 @@ final class LauncherModel {
                 try await keychain.save(password, for: server)
                 passwordSaved = true
             } catch {
-                warning = "Связка ключей не сохранила пароль."
+                warning = tr("Связка ключей не сохранила пароль.", "Could not save the password in Keychain.")
             }
         }
         do {
             try saveProfile(server, hasPassword: passwordSaved)
         } catch {
-            return "Не удалось сохранить настройки VPS."
+            return tr("Не удалось сохранить настройки VPS.", "Could not save VPS settings.")
         }
         return warning
     }
@@ -756,23 +764,23 @@ final class LauncherModel {
         guard canLaunch, let port = proxyPort, let bypassHosts else { return }
         isBusy = true
         isStartingClient = true
-        notice = "Проверяю подпись Google и прокси…"
+        notice = tr("Проверяю подпись Google и прокси…", "Verifying the Google signature and proxy…")
         defer { isBusy = false; isStartingClient = false }
 
         do {
             if let failure = await checkRoute(port) { throw LauncherError.message(failure) }
             refreshStatus()
             guard !appRunning else {
-                throw LauncherError.message("Закрой уже открытый Antigravity перед новым запуском.")
+                throw LauncherError.message(tr("Закрой уже открытый Antigravity перед новым запуском.", "Quit the running instance of Antigravity before launching it again."))
             }
             guard proxyPort == port else {
-                throw LauncherError.message("Прокси отключился перед запуском.")
+                throw LauncherError.message(tr("Прокси отключился перед запуском.", "The proxy disconnected before launch."))
             }
 
             // Electron applies a sandbox to its helpers. A launcher sandbox prevents that on macOS.
-            guard let supervisor = Bundle.main.executableURL else { throw LauncherError.message("Открой лаунчер из приложения.") }
+            guard let supervisor = Bundle.main.executableURL else { throw LauncherError.message(tr("Открой лаунчер из приложения.", "Open the launcher from its app bundle.")) }
             try await startClient(supervisor: supervisor, port: port, bypassHosts: bypassHosts)
-            notice = "Запускаю Antigravity через локальный SOCKS5."
+            notice = tr("Запускаю Antigravity через локальный SOCKS5.", "Starting Antigravity through local SOCKS5.")
             refreshStatus()
         } catch {
             notice = error.localizedDescription
@@ -781,7 +789,7 @@ final class LauncherModel {
 
     func startClient(supervisor: URL, port: UInt16, bypassHosts: [String]) async throws {
         let generation = connectionGeneration
-        guard let connectionMeter else { throw LauncherError.message("Прокси отключился перед запуском.") }
+        guard let connectionMeter else { throw LauncherError.message(tr("Прокси отключился перед запуском.", "The proxy disconnected before launch.")) }
         let server = try await RoutingProxy.start(upstreamPort: port, bypassHosts: bypassHosts, meter: connectionMeter)
         let managed: ManagedClient
         do {
@@ -803,7 +811,7 @@ final class LauncherModel {
         clientPort = port
         clientProxyMode = activeMode
         launchedHere = true
-        sessionActivity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep], reason: "Контроль соединения Antigravity")
+        sessionActivity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep], reason: tr("Контроль соединения Antigravity", "Monitor the Antigravity connection"))
         managed.process.terminationHandler = { [weak self] _ in Task { @MainActor in self?.refreshStatus() } }
     }
 
@@ -812,9 +820,9 @@ final class LauncherModel {
         if clientPaused {
             if forcePaused { client.finish() }
         } else if client.rootIsAlive, let app = NSRunningApplication(processIdentifier: client.pid), app.terminate() {
-            notice = "Запрошено закрытие Antigravity. Если появится окно сохранения, ответь в нём."
+            notice = tr("Запрошено закрытие Antigravity. Если появится окно сохранения, ответь в нём.", "Asked Antigravity to quit. Respond to any prompts to save changes.")
         } else {
-            notice = "Antigravity пока не принял запрос на закрытие. Попробуй ещё раз."
+            notice = tr("Antigravity пока не принял запрос на закрытие. Попробуй ещё раз.", "Antigravity has not accepted the quit request yet. Try again.")
         }
     }
 
@@ -824,7 +832,7 @@ final class LauncherModel {
         stopOwnedProxy()
         connectionError = nil
         guard cleanupWarning == nil else { notice = ""; return }
-        notice = mode == .local ? "Подключение к внешнему SOCKS5 отключено." : "Прокси остановлен."
+        notice = mode == .local ? tr("Подключение к внешнему SOCKS5 отключено.", "Disconnected from the external SOCKS5 proxy.") : tr("Прокси остановлен.", "Proxy stopped.")
     }
 
     func monitorProxy(now: ContinuousClock.Instant = .now) async {
@@ -832,7 +840,7 @@ final class LauncherModel {
         let generation = connectionGeneration
         nextHealthCheck = now + .seconds(10)
         if let router, !router.isReady {
-            connectionLost("Локальный прокси перестал принимать соединения.")
+            connectionLost(tr("Локальный прокси перестал принимать соединения.", "The local proxy stopped accepting connections."))
             return
         }
         let failure = await checkRoute(port)
@@ -854,7 +862,7 @@ final class LauncherModel {
                 clientPaused = true
             } else {
                 client.finish()
-                detail += " Сессию пришлось завершить."
+                detail += tr(" Сессию пришлось завершить.", " The session had to be terminated.")
             }
         }
         let password = sessionPassword
@@ -898,8 +906,8 @@ final class LauncherModel {
                 for attempt in firstAttempt...limit {
                     reconnectProgress = .init(attempt: attempt, limit: limit, mode: route)
                     connectionPhase = index > 0 && attempt == 1
-                        ? "Перехожу на резерв — \(route.title)…"
-                        : "Жду перед следующей попыткой…"
+                        ? tr("Перехожу на резерв — \(route.title)…", "Switching to fallback via \(route.title)…")
+                        : tr("Жду перед следующей попыткой…", "Waiting to retry…")
                     try await Task.sleep(for: retryDelay(attempt))
                     while isBusy || isUpdatingPasswordStorage { try await Task.sleep(for: .milliseconds(100)) }
                     try Task.checkCancellation()
@@ -915,13 +923,13 @@ final class LauncherModel {
                             break
                         }
                         if attempt == limit {
-                            exhausted.append("Исчерпано \(limit) попыток. \(detail)")
+                            exhausted.append(tr("Исчерпано \(limit) попыток. \(detail)", "All \(limit) attempts failed. \(detail)"))
                         }
                     }
                 }
             }
         } catch {
-            notice = "Автопереподключение остановлено."
+            notice = tr("Автопереподключение остановлено.", "Automatic reconnection stopped.")
             return
         }
         connectionError = exhausted.joined(separator: "\n")
@@ -939,7 +947,7 @@ final class LauncherModel {
         NSApp.requestUserAttention(.informationalRequest)
         let content = UNMutableNotificationContent()
         content.categoryIdentifier = LauncherLifecycle.lossCategory
-        content.title = "Antigravity Proxy потерял соединение"
+        content.title = tr("Antigravity Proxy потерял соединение", "Antigravity Proxy lost its connection")
         content.body = message
         content.sound = .default
         let request = UNNotificationRequest(identifier: "proxy-interrupted", content: content, trigger: nil)
@@ -949,7 +957,7 @@ final class LauncherModel {
     var interruptionMessage: String? {
         interruption.map { reason in
             guard clientPaused else { return reason }
-            return reason + (reconnectProgress == nil ? " Antigravity на паузе. Переподключись, чтобы продолжить." : " Antigravity на паузе.")
+            return reason + (reconnectProgress == nil ? tr(" Antigravity на паузе. Переподключись, чтобы продолжить.", " Antigravity is paused. Reconnect to continue.") : tr(" Antigravity на паузе.", " Antigravity is paused."))
         }
     }
 
@@ -967,7 +975,7 @@ final class LauncherModel {
         sshTraffic = nil
         embeddedProxy = nil
         if let owned, !owned.stop(port: proxyPort) {
-            cleanupWarning = "Не удалось подтвердить остановку предыдущего транспорта или удаление его настроек. Проверь процессы и локальный порт."
+            cleanupWarning = tr("Не удалось подтвердить остановку предыдущего транспорта или удаление его настроек. Проверь процессы и локальный порт.", "Could not confirm that the previous transport stopped or its settings were removed. Check running processes and the local port.")
         }
         proxyPort = nil
         activeMode = nil
@@ -990,7 +998,7 @@ final class LauncherModel {
 extension LauncherModel {
     private func connectEmbedded(_ profile: RemoteProxyProfile) async throws -> UInt16 {
         guard let port = await Task.detached(operation: ProxyTransport.freeLoopbackPort).value else {
-            throw LauncherError.message("Не удалось подобрать свободный локальный порт.")
+            throw LauncherError.message(tr("Не удалось подобрать свободный локальный порт.", "Could not find a free local port."))
         }
         try Task.checkCancellation()
         let generation = connectionGeneration
@@ -1003,7 +1011,7 @@ extension LauncherModel {
         run.process.terminationHandler = { [weak self] process in
             Task { @MainActor in
                 guard let self, let current = self.embeddedProxy, current.process === process, self.proxyPort != nil else { return }
-                self.connectionLost(current.failure ?? "Процесс \(profile.kind.title) завершился (код \(process.terminationStatus)).")
+                self.connectionLost(current.failure ?? tr("Процесс \(profile.kind.title) завершился (код \(process.terminationStatus)).", "The \(profile.kind.title) process exited with code \(process.terminationStatus)."))
             }
         }
         let deadline = ContinuousClock.now + .seconds(15)
@@ -1018,8 +1026,8 @@ extension LauncherModel {
             }
             try await Task.sleep(for: .milliseconds(250))
         }
-        let detail = run.process.isRunning ? "Локальный SOCKS5 не ответил вовремя." :
-            "Процесс прокси завершился (код \(run.process.terminationStatus))."
+        let detail = run.process.isRunning ? tr("Локальный SOCKS5 не ответил вовремя.", "Local SOCKS5 timed out.") :
+            tr("Процесс прокси завершился (код \(run.process.terminationStatus)).", "The proxy process exited with code \(run.process.terminationStatus).")
         throw LauncherError.message(run.failure ?? detail)
     }
 
@@ -1029,7 +1037,7 @@ extension LauncherModel {
         if let clientPort, clientProxyMode?.isSSH == true { selectedPort = clientPort }
         else { selectedPort = await Task.detached(operation: ProxyTransport.freeLoopbackPort).value }
         guard let port = selectedPort else {
-            throw LauncherError.message("Не удалось подобрать свободный локальный порт.")
+            throw LauncherError.message(tr("Не удалось подобрать свободный локальный порт.", "Could not find a free local port."))
         }
         let config = sshConfiguration.map { ["-F", $0.path] } ?? []
         let arguments = ["ssh"] + config + ProxyTransport.sshArguments(
@@ -1042,7 +1050,7 @@ extension LauncherModel {
         environment["LC_ALL"] = "C"
         if password != nil {
             guard let executable = Bundle.main.executableURL else {
-                throw LauncherError.message("Не удалось передать пароль. Запусти лаунчер из файла .app.")
+                throw LauncherError.message(tr("Не удалось передать пароль. Запусти лаунчер из файла .app.", "Could not pass the password. Open the launcher from its .app bundle."))
             }
             environment = ProxyTransport.passwordSSHEnvironment(executable: executable, inherited: environment)
         }
@@ -1088,11 +1096,11 @@ extension LauncherModel {
             await Self.waitForSSHDiagnostics(meter)
             throw sshFailure(process)
         }
-        throw sshTraffic?.failure ?? SSHFailure(message: "SSH не открыл локальный SOCKS5 до истечения времени ожидания.", requiresUser: false)
+        throw sshTraffic?.failure ?? SSHFailure(message: tr("SSH не открыл локальный SOCKS5 до истечения времени ожидания.", "SSH timed out while opening the local SOCKS5 proxy."), requiresUser: false)
     }
 
     private func sshFailure(_ process: Process) -> SSHFailure {
-        sshTraffic?.failure ?? SSHFailure(message: "SSH-соединение с VPS завершилось (код \(process.terminationStatus)).", requiresUser: false)
+        sshTraffic?.failure ?? SSHFailure(message: tr("SSH-соединение с VPS завершилось (код \(process.terminationStatus)).", "The SSH connection to the VPS ended with code \(process.terminationStatus)."), requiresUser: false)
     }
 
     private static func waitForSSHDiagnostics(_ meter: SSHTrafficMeter) async {

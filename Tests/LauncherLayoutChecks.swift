@@ -1,4 +1,5 @@
 import AppKit
+import Sparkle
 import SwiftUI
 
 @MainActor
@@ -9,7 +10,41 @@ enum LauncherLayoutChecks {
         let suite = "test.antigravity-proxy.layout." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
+        let language = AppLanguage.shared
+        let previous = UserDefaults.standard.object(forKey: AppLanguage.key)
+        defer { UserDefaults.standard.set(previous, forKey: AppLanguage.key) }
         let model = LauncherModel(defaults: defaults)
+        language.selection = .ru
+        let narrow = CGSize(width: 340, height: 340)
+        try withWindow(content: ConnectionStatusCard(model: model), size: narrow) { window, host in
+            _ = try frame(of: "connection-status", in: host, showing: "Не подключён")
+            language.selection = .en
+            settle(window)
+            _ = try frame(of: "connection-status", in: host, showing: "Disconnected")
+        }
+        for choice in [LanguageChoice.ru, .en] {
+            language.selection = choice
+            let updater = ReleaseCheck()
+            updater.showUpdaterError(NSError(domain: SUSparkleErrorDomain, code: 1000)) {}
+            let meter = SSHTrafficMeter(port: 1080)
+            meter.consume(Data("Connection reset by server".utf8))
+            meter.finish()
+            let message = meter.failure?.message ?? ""
+            precondition(message.contains(choice == .en ? "reset" : "сброшено"))
+            precondition(updater.status.contains(choice == .en ? "update feed" : "список обновлений"))
+            precondition(LauncherModel.Mode.password.title == (choice == .en ? "VPS password" : "Пароль VPS"))
+            try withWindow(content: LanguagePicker().padding(16), size: narrow) { window, host in
+                let viewport = window.contentRect(forFrameRect: window.frame)
+                let picker = try frame(of: "launcher-language", in: host)
+                precondition(viewport.contains(picker))
+            }
+            try checkLanguage(model: model, choice: choice)
+        }
+    }
+
+    private static func checkLanguage(model: LauncherModel, choice: LanguageChoice) throws {
+        print("Layout", choice.rawValue)
+        model.mode = .password
         model.autoReconnectEnabled = true
         model.autoReconnectLimit = 15
         for size in [CGSize(width: 340, height: 340), CGSize(width: 480, height: 478), CGSize(width: 480, height: 510)] {
@@ -24,10 +59,10 @@ enum LauncherLayoutChecks {
             }
             let metrics = TrafficMetrics(sentBytes: 8_420_000, receivedBytes: 126_800_000,
                                          elapsed: .seconds(3723), connections: 23)
-            let example = metrics.padding(.horizontal, 28).environment(\.locale, Locale(identifier: "ru_RU"))
+            let example = metrics.padding(.horizontal, 28).environment(\.locale, AppLanguage.shared.locale)
             try withWindow(content: example, size: size) { window, host in
                 let ids = ["traffic-sent", "traffic-received", "traffic-elapsed", "traffic-connections"]
-                let values = ["8,42", "126,8", "01:02:03", "23"]
+                let values = [tr("8,42", "8.42"), tr("126,8", "126.8"), "01:02:03", "23"]
                 let frames = try zip(ids, values).map { try frame(of: $0, in: host, showing: $1) }
                 let viewport = window.contentRect(forFrameRect: window.frame)
                 guard frames.allSatisfy(viewport.contains), frames.indices.allSatisfy({ i in

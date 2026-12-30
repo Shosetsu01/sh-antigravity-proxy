@@ -137,14 +137,14 @@ final class ManagedClient {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         guard fcntl(control.fileDescriptor, F_SETNOSIGPIPE, 1) != -1 else {
-            throw LauncherError.message("Не удалось включить защиту сессии.")
+            throw LauncherError.message(tr("Не удалось включить защиту сессии.", "Could not enable session protection."))
         }
         try process.run()
         var pid: pid_t = 0
         guard withUnsafeMutableBytes(of: &pid, { read(replies, into: $0, timeout: 10_000) }),
               let info = ChildID.info(pid), info.pbi_ppid == UInt32(process.processIdentifier) else {
             try? control.close()
-            throw LauncherError.message("Antigravity не подтвердил защищённый запуск.")
+            throw LauncherError.message(tr("Antigravity не подтвердил защищённый запуск.", "Antigravity did not confirm a protected launch."))
         }
         return (Channel(process: process, control: control, replies: replies), ChildID(info))
     }
@@ -155,12 +155,12 @@ final class ManagedClient {
         let (channel, root) = try await Task.detached { try prepare(supervisor: supervisor, arguments: arguments, environment: environment) }.value
         guard allowStart() else {
             try? channel.control.close()
-            throw LauncherError.message("Условия запуска изменились. Проверь соединение и открытые окна Antigravity.")
+            throw LauncherError.message(tr("Условия запуска изменились. Проверь соединение и открытые окна Antigravity.", "Launch conditions changed. Check the connection and open Antigravity windows."))
         }
         let managed = ManagedClient(channel: channel, root: root)
         do { try channel.control.write(contentsOf: Data([3])) } catch {
             try? channel.control.close()
-            throw LauncherError.message("Не удалось передать команду запуска Antigravity.")
+            throw LauncherError.message(tr("Не удалось передать команду запуска Antigravity.", "Could not send the command to start Antigravity."))
         }
         return managed
     }
@@ -288,7 +288,7 @@ final class ManagedTransport: Sendable {
         let output = Pipe()
         let writer = input.fileHandleForWriting
         let reader = output.fileHandleForReading
-        let failure = LauncherError.message("Не удалось запустить транспорт. Проверь целостность приложения и настройки подключения.")
+        let failure = LauncherError.message(tr("Не удалось запустить транспорт. Проверь целостность приложения и настройки подключения.", "Could not start the transport. Check the app’s integrity and connection settings."))
         guard let executable = Bundle.main.executableURL, payload.count <= 8192,
               fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1) != -1 else { throw failure }
         let supervisor = Process()
@@ -315,7 +315,7 @@ final class ManagedTransport: Sendable {
         var reply: UInt8 = 0
         try control.write(contentsOf: Data([1]))
         guard withUnsafeMutableBytes(of: &reply, { ManagedClient.read(replies, into: $0, timeout: 1000) }), reply == 1 else {
-            throw LauncherError.message("Не удалось удалить временный файл настроек клиента.")
+            throw LauncherError.message(tr("Не удалось удалить временный файл настроек клиента.", "Could not remove the temporary client configuration."))
         }
     }
 

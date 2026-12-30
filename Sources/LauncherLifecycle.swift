@@ -10,8 +10,14 @@ final class LauncherLifecycle: NSObject, NSApplicationDelegate, UNUserNotificati
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let center = UNUserNotificationCenter.current()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(didWake),
+                                                          name: NSWorkspace.didWakeNotification, object: nil)
         center.delegate = self
         Self.registerNotificationActions()
+    }
+
+    @objc func didWake(_ notification: Notification) {
+        model?.scheduleWakeCheck()
     }
 
     static func registerNotificationActions() {
@@ -47,6 +53,7 @@ final class LauncherLifecycle: NSObject, NSApplicationDelegate, UNUserNotificati
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationWillTerminate(_ notification: Notification) {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
         model?.cancelReconnect()
         model?.stopOwnedProxy()
     }

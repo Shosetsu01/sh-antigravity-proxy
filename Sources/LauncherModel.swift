@@ -143,6 +143,12 @@ final class LauncherModel {
     }
     var notice = ""
     var cleanupWarning: String?
+    var quickLaunch: Bool {
+        didSet { defaults.set(quickLaunch, forKey: "quickLaunch") }
+    }
+    var offersQuickLaunch: Bool {
+        quickLaunch && interruption == nil && appInstalled && !appRunning && !keepsLauncherOpen && bypassHosts != nil
+    }
     var autoReconnectEnabled: Bool {
         didSet {
             defaults.set(autoReconnectEnabled, forKey: Self.autoReconnectKey)
@@ -219,6 +225,7 @@ final class LauncherModel {
         rememberPassword = (defaults.object(forKey: SavedVPS.rememberPasswordKey) as? Bool) ?? true
         probeDomain = defaults.string(forKey: "probeDomain") ?? ""
         bypassHostsText = defaults.string(forKey: Self.bypassHostsKey) ?? ""
+        quickLaunch = defaults.bool(forKey: "quickLaunch")
         autoReconnectEnabled = defaults.bool(forKey: Self.autoReconnectKey)
         let savedMode = defaults.string(forKey: "activeProxyMode").flatMap(Mode.init(rawValue:)) ?? .password
         mode = savedMode
@@ -573,9 +580,10 @@ final class LauncherModel {
         if confirmed != confirmedSSHConnections { confirmedSSHConnections = confirmed }
     }
 
-    func connect() async {
+    func connect(launchAfterConnection: Bool = false) async {
         let password = ssh.password
         guard canConnect(password: password) else { return }
+        let shouldLaunch = launchAfterConnection && offersQuickLaunch
         connectionPasswordTarget = currentVPS
         ssh.password = ""
         let primary = mode
@@ -586,12 +594,13 @@ final class LauncherModel {
                 throw SSHFailure(message: tr("Заполни данные для подключения «\(primary.title)».", "Enter the connection details for \(primary.title)."), requiresUser: true)
             }
             try await connectOnce(using: primary, password: secret, automatic: false, usesKeychain: password.isEmpty)
+            if shouldLaunch { await launch() }
         } catch {
             connectionError = "\(primary.title) — \(error.localizedDescription)"
             let available = reserves.filter { canRetry($0, password: secret) }
             if !available.isEmpty {
                 let retryPrimary = (error as? SSHFailure)?.requiresUser != true
-                beginRetries(retryPrimary ? [primary] + available : available, password: secret, startingAt: retryPrimary ? 2 : 1)
+                beginRetries(retryPrimary ? [primary] + available : available, password: secret, startingAt: retryPrimary ? 2 : 1, launchAfterConnection: shouldLaunch)
             }
         }
     }
@@ -835,6 +844,10 @@ final class LauncherModel {
         notice = mode == .local ? tr("Подключение к внешнему SOCKS5 отключено.", "Disconnected from the external SOCKS5 proxy.") : tr("Прокси остановлен.", "Proxy stopped.")
     }
 
+    func scheduleWakeCheck() {
+        if proxyPort != nil { nextHealthCheck = .now }
+    }
+
     func monitorProxy(now: ContinuousClock.Instant = .now) async {
         guard (!isBusy || isStartingClient), let port = proxyPort, now >= nextHealthCheck else { return }
         let generation = connectionGeneration
@@ -888,12 +901,14 @@ final class LauncherModel {
         return (target != .password || !password.isEmpty) && hasConnectionInput(target, password: password)
     }
 
-    private func beginRetries(_ routes: [Mode], password: String, startingAt: Int = 1) {
+    private func beginRetries(_ routes: [Mode], password: String, startingAt: Int = 1, launchAfterConnection: Bool = false) {
         guard reconnectTask == nil, let first = routes.first else { return }
         let limit = Self.reconnectLimits.contains(autoReconnectLimit) ? autoReconnectLimit : Self.reconnectLimits[0]
         reconnectProgress = .init(attempt: startingAt, limit: limit, mode: first)
         reconnectTask = Task { [weak self] in
-            await self?.retryConnection(routes, password: password, limit: limit, startingAt: startingAt)
+            guard let self else { return }
+            await retryConnection(routes, password: password, limit: limit, startingAt: startingAt)
+            if launchAfterConnection && !Task.isCancelled && proxyPort != nil { await launch() }
         }
     }
 

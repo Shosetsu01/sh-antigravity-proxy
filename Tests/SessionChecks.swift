@@ -25,6 +25,7 @@ enum SessionChecks {
         case "session-checks":
             try await checkAvailableReserve()
             try await testSession(runner: runner, folder: dir, port: port, appURL: URL(fileURLWithPath: bundle))
+            try await testQuickFallback(folder: dir, port: port, appURL: URL(fileURLWithPath: bundle))
             try await testAutomaticReconnect(port: port, appURL: URL(fileURLWithPath: bundle))
         case "ssh-session-checks":
             let appURL = URL(fileURLWithPath: bundle)
@@ -308,13 +309,22 @@ enum SessionChecks {
             model.refreshStatus()
         }
         precondition(model.connectionStatistics == nil)
-        await model.connect()
+        model.refreshStatus()
+        precondition(!model.quickLaunch && !model.offersQuickLaunch)
+        model.quickLaunch = true
+        precondition(LauncherModel(defaults: defaults).quickLaunch)
+        precondition(model.offersQuickLaunch)
+        route.withLock { $0 = false }
+        await model.connect(launchAfterConnection: true)
+        precondition(model.proxyPort == nil && !model.keepsLauncherOpen && model.connectionError != nil)
+        route.withLock { $0 = true }
+        await model.connect(launchAfterConnection: true)
+        precondition(model.keepsLauncherOpen && !model.offersQuickLaunch)
         precondition(model.proxyPort == port)
         let initial = model.connectionStatistics!
         let now = ContinuousClock.now
         precondition(initial.sentBytes == 0 && initial.receivedBytes == 0 && initial.isActive && !initial.usesSSH)
         precondition(initial.elapsed(at: now + .seconds(2)) - initial.elapsed(at: now) == .seconds(2))
-        try await model.startClient(supervisor: runner, port: port, bypassHosts: model.bypassHosts!)
         defer { model.closeClient(forcePaused: true) }
         try await eventually("Не запустились тестовые процессы") { count("fixture-child") > 1 && count("fixture-root") > 1 }
         precondition(read("child-no-proxy") == "localhost,127.0.0.1,::1,work.example,.work.example")
@@ -398,6 +408,36 @@ enum SessionChecks {
         print("Обрыв, пауза клиента и его команды, закрытие окна и ⌘Q, восстановление на прежнем порту и аварийный выход проверены.")
     }
 
+    private static func testQuickFallback(folder: URL, port: UInt16, appURL: URL) async throws {
+        let heartbeat = folder.appendingPathComponent("fixture-root")
+        try Data().write(to: heartbeat, options: .atomic)
+        let suite = "test.antigravity-proxy.quick." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = LauncherModel(defaults: defaults, healthCheck: { $0 == port },
+                                  retryDelay: { _ in .milliseconds(50) }, appURL: appURL)
+        defer { model.cancelReconnect(); model.closeClient(forcePaused: true); model.stopOwnedProxy() }
+        model.refreshStatus()
+        model.quickLaunch = true
+        model.mode = .shadowsocks // No saved profile. Only the local fallback can succeed.
+        model.localPort = String(port)
+        model.fallbackOrder = [.local]
+        await model.connect(launchAfterConnection: true)
+        precondition(model.reconnectProgress != nil && !model.keepsLauncherOpen)
+        model.cancelReconnect()
+        try await eventually("Резерв не отменился") { model.reconnectProgress == nil }
+        precondition(!model.keepsLauncherOpen && model.proxyPort == nil)
+        await model.connect(launchAfterConnection: true)
+        try await eventually("Редактор не запустился через резерв") {
+            guard let text = try? String(contentsOf: heartbeat, encoding: .utf8), let count = Int(text) else { return false }
+            return count > 2 && model.launchedHere && !model.isBusy
+        }
+        precondition(model.activeMode == .local && model.proxyPort == port)
+        model.closeClient()
+        try await eventually("Редактор не закрылся") { model.refreshStatus(); return !model.keepsLauncherOpen }
+        print("Быстрый запуск через резерв и отмена проверены.")
+    }
+
     private static func testAutomaticReconnect(port: UInt16, appURL: URL) async throws {
         let suite = "test.antigravity-proxy.retry." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
@@ -427,7 +467,13 @@ enum SessionChecks {
 
         let now = ContinuousClock.now
         plans.withLock { $0 = [false, true, false, false, false, true] }
-        await model.monitorProxy(now: now + .seconds(20))
+        let lifecycle = LauncherLifecycle()
+        lifecycle.model = model
+        await model.monitorProxy()
+        precondition(checks.withLock { $0 } == 1)
+        lifecycle.didWake(Notification(name: NSWorkspace.didWakeNotification))
+        await model.monitorProxy()
+        precondition(checks.withLock { $0 } == 2)
         await model.monitorProxy(now: now + .seconds(40))
         await model.monitorProxy(now: now + .seconds(60))
         precondition(model.proxyPort == port)

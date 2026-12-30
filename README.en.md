@@ -2,7 +2,7 @@
 
 # SH Antigravity Proxy
 
-[Author · @Shosetsu01](https://github.com/Shosetsu01) · [MIT](LICENSE) · macOS 14+ · Apple Silicon · Swift 6
+[Author · @Shosetsu01](https://github.com/Shosetsu01) · [MIT](LICENSE) · macOS 14+ · Apple Silicon · Swift 6 · [Roadmap (Russian)](ROADMAP.md)
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
@@ -37,6 +37,8 @@ An `OK` result confirms the download matches the published checksum. If verifica
 The bilingual build follows the order in **System Settings → General → Language & Region**. It uses the first supported language, English or Russian, and defaults to English if neither appears.
 
 Choose **Advanced → Language → System default / Русский / English**. The launcher remembers the choice on this Mac. Changing it leaves the editor, active tunnel and saved profiles alone. macOS controls the language of system prompts. The published 1.11.1 DMG still has a Russian interface. In that version, use **Дополнительно → Проверить сейчас** to check for updates.
+
+In the development build, enable **Advanced → Launch Antigravity after connecting** to use **Connect and launch**. The launcher checks the route before starting the editor. After your Mac wakes up, it checks the active connection on the next monitoring cycle.
 
 ## Quick start
 

@@ -38,6 +38,11 @@ enum LauncherLayoutChecks {
                 let picker = try frame(of: "launcher-language", in: host)
                 precondition(viewport.contains(picker))
             }
+            let quick = LauncherModel(defaults: defaults, appURL: Bundle.main.bundleURL)
+            quick.refreshStatus()
+            quick.quickLaunch = true
+            precondition(quick.offersQuickLaunch)
+            try checkActions(model: quick, size: narrow, identifiers: ["connect-proxy"])
             try checkLanguage(model: model, choice: choice)
         }
     }

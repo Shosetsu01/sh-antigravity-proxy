@@ -325,6 +325,9 @@ struct LauncherView: View {
                         isExpanded: $showingAdvancedSettings) {
             VStack(alignment: .leading, spacing: 12) {
                 LanguagePicker()
+                Toggle(tr("Запускать Antigravity после подключения", "Launch Antigravity after connecting"), isOn: $model.quickLaunch)
+                    .disabled(model.isBusy || model.reconnectProgress != nil)
+                    .accessibilityIdentifier("quick-launch")
                 Divider()
                 ReconnectSettings(model: model)
                 Divider()
@@ -520,7 +523,7 @@ struct LauncherView: View {
             Button(tr("Остановить попытки", "Stop retrying")) { model.cancelReconnect() }
                 .accessibilityIdentifier("cancel-reconnect")
         } else if model.proxyPort == nil {
-            Button(model.interruption == nil ? tr("Подключить прокси", "Connect proxy") : tr("Переподключить", "Reconnect"), action: connect)
+            Button(connectTitle, action: connect)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canConnect(password: model.ssh.password))
@@ -535,8 +538,15 @@ struct LauncherView: View {
         }
     }
 
+    private var connectTitle: String {
+        if model.interruption != nil { return tr("Переподключить", "Reconnect") }
+        if model.offersQuickLaunch { return tr("Подключить и запустить", "Connect and launch") }
+        return tr("Подключить прокси", "Connect proxy")
+    }
+
     private func connect() {
-        Task { await model.connect() }
+        let quickLaunch = model.offersQuickLaunch
+        Task { await model.connect(launchAfterConnection: quickLaunch) }
     }
 }
 

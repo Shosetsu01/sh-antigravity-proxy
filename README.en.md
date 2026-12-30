@@ -6,7 +6,7 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 1.10.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.10.0/Antigravity-Proxy-1.10.0.dmg)** · [SHA-256 checksum](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.10.0/Antigravity-Proxy-1.10.0.dmg.sha256) · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 1.11.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.0/Antigravity-Proxy-1.11.0.dmg)** · [SHA-256 checksum](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.0/Antigravity-Proxy-1.11.0.dmg.sha256) · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 > The interface is in Russian. This guide pairs Russian button labels with their English meanings. The app is ad-hoc signed and has not been notarized by Apple. Gatekeeper may block it. If that happens, you can review the source and [build the app locally](#building-from-source).
 
@@ -15,10 +15,10 @@
 Download the DMG and checksum file to the same folder. Open Terminal in that folder and run
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-1.10.0.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-1.11.0.dmg.sha256
 ```
 
-Look for `Antigravity-Proxy-1.10.0.dmg: OK`. If verification fails, leave the image unopened. The checksum confirms that your file matches the published digest. Check the download source as well.
+Look for `Antigravity-Proxy-1.11.0.dmg: OK`. If verification fails, leave the image unopened. The checksum confirms that your file matches the published digest. Check the download source as well.
 
 Quit the editor and any older launcher. Open the DMG and drag **Antigravity Proxy** into Applications. When upgrading, [select your backup routes again](#upgrading-to-1100).
 
@@ -59,9 +59,11 @@ Hysteria update checks are disabled in the bundled client and newly installed VP
 
 ## Checking for updates
 
-Under **Дополнительно** (Advanced), click **Проверить сейчас** (Check now) or enable **Проверять обновления при запуске** (Check at launch). Checks are off by default. The Mac contacts `api.github.com` outside the editor tunnel, exposing its connection IP to GitHub. The launcher sends no VPS credentials, settings or statistics.
+Install 1.11.0 manually if upgrading from 1.10.0 or earlier. Then use **Дополнительно** → **Проверить сейчас** (Check now), or enable **Проверять обновления при запуске** (Check at launch). Checks are off by default. GitHub sees the IP of the Mac’s connection outside the editor tunnel. The launcher sends no VPS credentials, settings or statistics.
 
-When a newer stable release has a DMG, **Скачать DMG** (Download DMG) appears at the bottom of the window. It opens the GitHub download in your browser. Verify the checksum from that release and install manually after ending your session. Checking for updates leaves the running app and tunnel intact.
+When a release is available, choose **Обновить** (Update) or **Позже** (Later) at the bottom of the window. End the session and disconnect the proxy first. Update downloads, verifies, replaces and relaunches the app. macOS may ask for write access. Move the app to Applications before updating.
+
+[Sparkle 2.11.2](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.2) checks Ed25519 signatures on the feed and disk image before extraction using the embedded public key. Update signatures do not replace Developer ID. The app includes the Sparkle license.
 
 ## Setting up your VPS
 
@@ -122,7 +124,13 @@ Use the full Xcode installation with Icon Composer support. On first build, the 
 - `./build.sh` builds and verifies `dist/Antigravity-Proxy.dmg`.
 - `./build.sh --install` also installs or updates `Antigravity Proxy.app` in `/Applications`. Reopen the launcher to use the new build. Set `ANTIGRAVITY_PROXY_INSTALL_DIR` to test installation in another existing directory.
 
-Application sources are in `Sources/`. Open `Resources/AppIcon.icon` in Icon Composer. For a new release, update `CFBundleShortVersionString` and increment `CFBundleVersion` in `Resources/Info.plist`. Local builds reuse the same DMG filename. After an ad-hoc rebuild, macOS may prompt again for permission to read saved Keychain credentials.
+Application sources live in `Sources/`. The build verifies the pinned SHA-256 of Sparkle. After building, run `bash Tests/test_update.sh` to test replacement and relaunch on an isolated copy. macOS may ask for Keychain access again after an ad-hoc rebuild.
+
+### Maintainer releases
+
+Run `./release.sh 1.12.0` with the next version from a clean main branch of the public checkout. Requires Xcode, Chrome, Python 3, gitleaks, authenticated gh, repository write access and the Sparkle key stored in Keychain under `sh-antigravity-proxy`. Keep a secure offline backup. Losing the key requires manual installation of a new trusted build.
+
+The command bumps the build and download links, commits locally, runs tests and signs the release. It pushes main and creates a draft with the DMG, SHA-256 and appcast.xml. It verifies all uploaded digests before publishing as Latest. Release notes come from `docs/releases/<version>.md` or GitHub. On failure inspect main and the draft before retrying. Do not replace published assets.
 
 ## Tests
 

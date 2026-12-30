@@ -12,7 +12,7 @@ struct LauncherView: View {
 
     @Bindable var model: LauncherModel
     @AppStorage("checkGitHubAtLaunch") private var checkAtLaunch = false
-    @State private var updates = ReleaseCheck()
+    @StateObject private var updates = ReleaseCheck()
     @State private var choosingKey = false
     @State private var editingBypassHosts = false
     @State private var showingConnectionSettings = true
@@ -37,13 +37,27 @@ struct LauncherView: View {
                     }
             }
             Divider()
-            if let release = updates.available {
-                HStack {
-                    Text("Доступна версия \(release.version)")
-                    Spacer()
-                    Link("Скачать DMG", destination: release.url)
-                    Button("Позже") { updates.available = nil }
+            if let version = updates.available {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Версия " + version).fontWeight(.medium)
+                        Spacer()
+                        Button("Позже") { updates.postpone() }
+                        Button("Обновить") {
+                            updates.install { [weak model = model] in model?.updateBlocked ?? true }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(model.updateBlocked)
+                    }
+                    if model.updateBlocked {
+                        Text("Заверши сессию и отключи прокси перед обновлением.").font(.caption)
+                    }
                 }.font(.callout).padding(.horizontal, 16).padding(.top, 8)
+            } else if updates.installing || updates.failed {
+                HStack {
+                    if updates.installing { ProgressView().controlSize(.small) }
+                    Text(updates.status).font(.caption).lineLimit(3).help(updates.status)
+                }.padding(.horizontal, 16).padding(.top, 8)
             }
             actionBar
                 .padding(.horizontal, 16)
@@ -51,7 +65,8 @@ struct LauncherView: View {
         }
         .frame(minWidth: 340, minHeight: 300)
         .background(FieldFocusDismissal())
-        .task { if checkAtLaunch { await updates.check() } }
+        .disabled(updates.installing)
+        .task { if checkAtLaunch && Bundle.main.bundleURL.pathExtension == "app" { updates.check() } }
         .onAppear {
             model.refreshStatus()
             editingBypassHosts = model.bypassHosts == nil
@@ -318,11 +333,11 @@ struct LauncherView: View {
                 RouteDiagnosticsView(model: model)
                 Divider()
                 Toggle("Проверять обновления при запуске", isOn: $checkAtLaunch)
-                Text("Запрос идёт с Mac на GitHub вне туннеля редактора. GitHub увидит IP подключения. Установка вручную.")
+                Text("Проверка идёт через GitHub вне туннеля редактора. GitHub увидит IP подключения. Установка только по кнопке «Обновить».")
                     .font(.caption).foregroundStyle(.secondary)
                 HStack {
-                    Button("Проверить сейчас") { Task { await updates.check() } }
-                        .disabled(updates.busy)
+                    Button("Проверить сейчас") { updates.check() }
+                        .disabled(updates.busy || updates.available != nil)
                     if updates.busy { ProgressView().controlSize(.small) }
                     else { Text(updates.status).font(.caption) }
                 }

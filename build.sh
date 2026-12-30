@@ -27,8 +27,10 @@ fi
 mkdir -p "$build_root" "$dist_dir"
 build_dir=$(mktemp -d "$build_root/release.XXXXXX")
 install_stage=
+sdk=
 
 cleanup() {
+    if [[ -n "$sdk" ]]; then rm -rf -- "$sdk"; fi
     if [[ -n "$install_stage" ]]; then
         rm -rf -- "$install_stage"
     fi
@@ -49,6 +51,12 @@ swift_flags=(
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$assets"
 cp "$plist" "$app/Contents/Info.plist"
 cp "$repo_dir/LICENSE" "$app/Contents/Resources/LICENSE.txt"
+sdk=$(bash "$repo_dir/scripts/sparkle.sh")
+framework="$app/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$app/Contents/Frameworks"
+ditto "$sdk/Sparkle.framework" "$framework"
+cp "$sdk/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE.txt"
+swift_flags+=(-F "$sdk" -framework Sparkle)
 identity=${SIGNING_IDENTITY:--}
 profile=${NOTARY_PROFILE:-}
 if [[ -n "$profile" && "$identity" == "-" ]]; then
@@ -68,20 +76,22 @@ bash "$repo_dir/scripts/bundle-proxy-clients.sh" "$app" "$build_root/proxy-clien
 cp "$assets/AppIcon.icns" "$assets/Assets.car" "$app/Contents/Resources/"
 
 /usr/bin/xcrun swiftc "${swift_flags[@]}" -O "$source_dir/"*.swift \
-    -o "$app/Contents/MacOS/AntigravityProxy"
+    -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$app/Contents/MacOS/AntigravityProxy"
 test_sources=()
 for source in "$source_dir/"*.swift; do
     if [[ "${source##*/}" != ProxyLauncher.swift ]]; then test_sources+=("$source"); fi
 done
 /usr/bin/xcrun swiftc "${swift_flags[@]}" "${test_sources[@]}" "$repo_dir/Tests/"*.swift \
-    -o "$build_dir/ProxyTransportTests"
+    -Xlinker -rpath -Xlinker "$build_root" -o "$build_dir/ProxyTransportTests"
+ditto "$sdk/Sparkle.framework" "$build_root/Sparkle.framework"
 "$build_dir/ProxyTransportTests"
 mv -f "$build_dir/ProxyTransportTests" "$build_root/ProxyTransportTests"
 
 if [[ "$identity" == "-" ]]; then
     /usr/bin/codesign --force --sign - "$app"
 else
-    for helper in "$app/Contents/Helpers/"*; do
+    base="$framework/Versions/B"
+    for helper in "$base"/XPCServices/*.xpc "$base/Autoupdate" "$base/Updater.app" "$framework" "$app/Contents/Helpers/"*; do
         /usr/bin/codesign --force --options runtime --timestamp --sign "$identity" "$helper"
     done
     /usr/bin/codesign --force --options runtime --timestamp --sign "$identity" "$app"

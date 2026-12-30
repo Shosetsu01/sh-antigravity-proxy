@@ -1,0 +1,187 @@
+import AppKit
+import SwiftUI
+
+struct ConnectionStatusCard: View {
+    let model: LauncherModel
+    private static let icon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Image(nsImage: Self.icon)
+                    .resizable()
+                    .frame(width: 36, height: 36)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) { routeTitle; Spacer(minLength: 4); badge }
+                        VStack(alignment: .leading, spacing: 4) { routeTitle; badge }
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text("Antigravity").foregroundStyle(.secondary)
+                        Text(editorStatus)
+                            .foregroundStyle(model.clientPaused ? Color.orange : .primary)
+                    }
+                    .font(.callout)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(12)
+
+            if let phase = model.connectionPhase {
+                Text(phase)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 10)
+                    .accessibilityIdentifier("connection-phase")
+            }
+            if let error = model.connectionError {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 10)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("connection-error")
+            }
+
+            if let statistics = model.connectionStatistics {
+                Divider()
+                VStack(alignment: .leading, spacing: 8) {
+                    if !statistics.isActive {
+                        Text("Последнее подключение")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if statistics.isActive {
+                        TimelineView(.periodic(from: .now, by: 1)) { _ in metrics(statistics) }
+                    } else {
+                        metrics(statistics)
+                    }
+                }
+                .padding(12)
+            }
+        }
+        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary) }
+    }
+
+    private var routeTitle: some View {
+        let mode = model.reconnectProgress?.mode ?? model.activeMode ?? model.mode
+        let title: String = switch mode {
+        case .password, .key: "SSH-прокси"
+        case .local, .shadowsocks, .hysteria: mode.rawValue
+        }
+        return Text(title)
+            .font(.headline)
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityIdentifier("connection-route")
+    }
+
+    private var badge: some View {
+        let state: (text: String, icon: String?, color: Color)
+        if let progress = model.reconnectProgress {
+            state = ("Попытка \(progress.attempt) из \(progress.limit)", nil, .orange)
+        } else if model.connectionPhase != nil {
+            state = ("Подключение…", nil, .accentColor)
+        } else if model.interruption != nil {
+            state = ("Связь потеряна", "exclamationmark.triangle.fill", .orange)
+        } else if model.proxyPort != nil && model.connectionStatistics?.isActive == true {
+            state = ("Подключён", "checkmark.circle.fill", .green)
+        } else {
+            state = ("Не подключён", "circle", .secondary)
+        }
+        return HStack(spacing: 4) {
+            if let icon = state.icon {
+                Image(systemName: icon).foregroundStyle(state.color).accessibilityHidden(true)
+            } else {
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+            }
+            Text(state.text).accessibilityIdentifier("connection-status")
+        }
+        .font(.caption.weight(.medium))
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(state.color.opacity(0.12), in: Capsule())
+        .fixedSize()
+    }
+
+    private var editorStatus: String {
+        if model.clientPaused { return "на паузе" }
+        if model.appRunning { return model.launchedHere ? "запущен из лаунчера" : "запущен отдельно" }
+        return model.appInstalled ? "готов к запуску" : "не установлен"
+    }
+
+    private func metrics(_ statistics: ConnectionStatistics) -> some View {
+        TrafficMetrics(sentBytes: statistics.sentBytes, receivedBytes: statistics.receivedBytes,
+                       elapsed: statistics.elapsed(at: .now), connections: statistics.usesSSH ? model.confirmedSSHConnections : nil)
+    }
+}
+
+struct TrafficMetrics: View {
+    let sentBytes: UInt64
+    let receivedBytes: UInt64
+    let elapsed: Duration
+    let connections: Int?
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 12) { sent; received; time; connectionCount }
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 10) {
+                GridRow { sent; received }
+                GridRow { time; connectionCount }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func megabytes(_ bytes: UInt64) -> String {
+        let format = FloatingPointFormatStyle<Double>.number.locale(locale).precision(.fractionLength(0...2))
+        if bytes > 0 && bytes < 10_000 { return "<" + 0.01.formatted(format) }
+        return (Double(bytes) / 1_000_000).formatted(format)
+    }
+
+    private var sent: some View {
+        metric("Отправлено", icon: "arrow.up", color: .blue, value: megabytes(sentBytes), unit: "МБ", id: "traffic-sent")
+            .help("Через прокси отправлено \(sentBytes.formatted(.number.locale(locale))) байт. 1 МБ = 1 000 000 байт.")
+    }
+
+    private var received: some View {
+        metric("Получено", icon: "arrow.down", color: .teal, value: megabytes(receivedBytes), unit: "МБ", id: "traffic-received")
+            .help("Через прокси получено \(receivedBytes.formatted(.number.locale(locale))) байт. Прямые адреса и проверки связи исключены.")
+    }
+
+    private var time: some View {
+        metric("Время", icon: "clock", color: .secondary,
+               value: elapsed.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2))), id: "traffic-elapsed")
+            .help("Время с последнего успешного подключения.")
+    }
+
+    @ViewBuilder private var connectionCount: some View {
+        if let connections {
+            metric("Соединения", icon: "link", color: .secondary, value: connections.formatted(.number.locale(locale)), id: "traffic-connections")
+                .help("Соединения, подтверждённые SSH-сервером. Проверки связи исключены.")
+        }
+    }
+
+    private func metric(_ title: String, icon: String, color: Color, value: String, unit: String? = nil, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 3) {
+                Image(systemName: icon).foregroundStyle(color).accessibilityHidden(true)
+                Text(title).foregroundStyle(.primary.opacity(0.75))
+            }
+            .font(.caption.weight(.medium))
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(verbatim: value).font(.system(.title3, design: .rounded, weight: .semibold)).monospacedDigit()
+                if let unit { Text(unit).font(.caption).foregroundStyle(.primary.opacity(0.75)) }
+            }
+        }
+        .fixedSize(horizontal: true, vertical: true)
+        .frame(minWidth: 78, maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+    }
+}

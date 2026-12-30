@@ -1,0 +1,175 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+enum LauncherLayoutChecks {
+    static func run() throws {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        try checkFieldFocus()
+        let suite = "test.antigravity-proxy.layout." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = LauncherModel(defaults: defaults)
+        model.autoReconnectEnabled = true
+        model.autoReconnectLimit = 15
+        for size in [CGSize(width: 340, height: 340), CGSize(width: 480, height: 478), CGSize(width: 480, height: 510)] {
+            try checkActions(model: model, size: size, identifiers: ["connect-proxy"])
+            try withWindow(content: ReconnectSettings(model: model).padding(16), size: size) { window, host in
+                let viewport = window.contentRect(forFrameRect: window.frame)
+                let toggle = try frame(of: "auto-reconnect", in: host)
+                let limit = try frame(of: "reconnect-limit", in: host)
+                guard viewport.contains(toggle), viewport.contains(limit), !toggle.intersects(limit) else {
+                    throw LauncherError.message("Настройки повторов обрезаны или перекрыты при \(size).")
+                }
+            }
+            let metrics = TrafficMetrics(sentBytes: 8_420_000, receivedBytes: 126_800_000,
+                                         elapsed: .seconds(3723), connections: 23)
+            let example = metrics.padding(.horizontal, 28).environment(\.locale, Locale(identifier: "ru_RU"))
+            try withWindow(content: example, size: size) { window, host in
+                let ids = ["traffic-sent", "traffic-received", "traffic-elapsed", "traffic-connections"]
+                let values = ["8,42", "126,8", "01:02:03", "23"]
+                let frames = try zip(ids, values).map { try frame(of: $0, in: host, showing: $1) }
+                let viewport = window.contentRect(forFrameRect: window.frame)
+                guard frames.allSatisfy(viewport.contains), frames.indices.allSatisfy({ i in
+                    frames.dropFirst(i + 1).allSatisfy { !frames[i].intersects($0) }
+                }) else { throw LauncherError.message("Показатели обрезаны или перекрыты при \(size).") }
+                let rowCount = abs(frames[0].midY - frames[2].midY) <= 1 ? 1 : 2
+                guard rowCount == (size.width == 340 ? 2 : 1),
+                      abs(frames[0].midY - frames[1].midY) <= 1, abs(frames[2].midY - frames[3].midY) <= 1 else {
+                    throw LauncherError.message("Неожиданная раскладка показателей при \(size): \(frames)")
+                }
+                print("Ширина \(Int(size.width)) пт — все четыре показателя помещаются, рядов: \(rowCount).")
+            }
+        }
+        model.mode = .shadowsocks
+        try checkActions(model: model, size: CGSize(width: 480, height: 510), identifiers: ["connect-proxy"])
+        let narrow = CGSize(width: 340, height: 340)
+        try withWindow(content: VPSSetupSheet(model: model, kind: .hysteria), size: narrow) { window, host in
+            let viewport = window.contentRect(forFrameRect: window.frame)
+            let preview = try frame(of: "preview-vps-setup", in: host)
+            guard viewport.contains(preview) else {
+                throw LauncherError.message("В узком окне настройки не помещается кнопка просмотра скрипта.")
+            }
+        }
+        print("Кнопка просмотра скрипта видна в 340×340.")
+    }
+
+    private static func checkFieldFocus() throws {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 160),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let field = NSTextField(string: "vps.example")
+        field.frame = NSRect(x: 16, y: 80, width: 160, height: 28)
+        window.contentView?.addSubview(field)
+        field.selectText(nil)
+        guard let editor = window.firstResponder as? NSTextView, editor.isFieldEditor else {
+            throw LauncherError.message("Не удалось сфокусировать тестовое поле.")
+        }
+        FieldFocusDismissal.dismiss(in: window, at: NSPoint(x: 30, y: 90))
+        guard window.firstResponder === editor else {
+            throw LauncherError.message("Клик внутри поля снял фокус.")
+        }
+        FieldFocusDismissal.dismiss(in: window, at: NSPoint(x: 250, y: 50))
+        guard window.firstResponder !== editor else {
+            throw LauncherError.message("Клик вне поля не снял фокус.")
+        }
+        print("Фокус поля сохраняется внутри и снимается при клике вне поля.")
+    }
+
+    static func checkPaused(model: LauncherModel) throws {
+        precondition(model.clientPaused && model.interruption != nil)
+        let action = model.reconnectProgress == nil ? "connect-proxy" : "cancel-reconnect"
+        let size = CGSize(width: 340, height: 300)
+        try checkActions(model: model, size: size, identifiers: ["close-antigravity", action])
+        guard let progress = model.reconnectProgress else { return }
+        let card = ConnectionStatusCard(model: model).padding(16).frame(maxHeight: .infinity, alignment: .top)
+        try withWindow(content: card, size: size) { window, host in
+            let viewport = window.contentRect(forFrameRect: window.frame)
+            let title = "Попытка \(progress.attempt) из \(progress.limit)"
+            let badge = try frame(of: "connection-status", in: host, showing: title)
+            let phase = try frame(of: "connection-phase", in: host, showing: model.connectionPhase)
+            guard viewport.contains(badge), viewport.contains(phase), !badge.intersects(phase) else {
+                throw LauncherError.message("Номер попытки или этап подключения не виден при \(size).")
+            }
+            if model.connectionError != nil { _ = try frame(of: "connection-error", in: host) }
+        }
+    }
+
+    private static func checkActions(model: LauncherModel, size: CGSize, identifiers: [String]) throws {
+        try withWindow(content: LauncherView(model: model), size: size) { window, host in
+            let buttons = try identifiers.map { try frame(of: $0, in: host) }
+            let viewport = window.contentRect(forFrameRect: window.frame)
+            guard buttons.allSatisfy(viewport.contains),
+                  let scroll = verticalScrollView(in: host), let document = scroll.documentView else {
+                throw LauncherError.message("Форма или кнопка не помещается в окно \(size).")
+            }
+            let scrollFrame = window.convertToScreen(scroll.convert(scroll.bounds, to: nil))
+            let clip = scroll.contentView
+            let bottom = max(0, document.bounds.height - clip.bounds.height)
+            guard buttons.allSatisfy({ $0.maxY <= scrollFrame.minY + 1 }),
+                  buttons.count == 1 || !buttons[0].intersects(buttons[1]), size.width > 340 || bottom > 1 else {
+                throw LauncherError.message("Панель действий или прокрутка формы недоступна при \(size).")
+            }
+            clip.scroll(to: NSPoint(x: 0, y: bottom))
+            scroll.reflectScrolledClipView(clip)
+            settle(window)
+            let after = try identifiers.map { try frame(of: $0, in: host) }
+            guard abs(clip.bounds.minY - bottom) <= 1, buttons == after else {
+                throw LauncherError.message("Прокрутка не дошла до конца или сдвинула кнопки при \(size).")
+            }
+            print("Окно \(Int(size.width))×\(Int(size.height)) — прокрутка \(Int(bottom)) пт, кнопок на месте: \(buttons.count).")
+        }
+    }
+
+    private static func withWindow<Content: View>(content: Content, size: CGSize,
+                                                  check: (NSWindow, NSView) throws -> Void) throws {
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled, .resizable],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        let host = NSHostingView(rootView: content.environment(\.accessibilityEnabled, true))
+        host.sizingOptions = []
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.close() }
+        settle(window)
+        try check(window, host)
+    }
+
+    private static func settle(_ window: NSWindow) {
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+    }
+
+    private static func verticalScrollView(in view: NSView) -> NSScrollView? {
+        if let scroll = view as? NSScrollView, scroll.hasVerticalScroller { return scroll }
+        return view.subviews.lazy.compactMap { verticalScrollView(in: $0) }.first
+    }
+
+    private static func frame(of identifier: String, in host: NSView, showing value: String? = nil) throws -> CGRect {
+        var remaining: [NSObject] = [host]
+        var visited = Set<ObjectIdentifier>()
+        while let node = remaining.popLast() {
+            guard visited.insert(ObjectIdentifier(node)).inserted else { continue }
+            // SwiftUI's virtual elements expose the public AX selectors individually.
+            if node.responds(to: NSSelectorFromString("accessibilityIdentifier")),
+               node.value(forKey: "accessibilityIdentifier") as? String == identifier,
+               let rect = node.value(forKey: "accessibilityFrame") as? NSValue, !rect.rectValue.isEmpty {
+                if let value {
+                    let spoken = node.value(forKey: "accessibilityValue") as? String
+                    guard spoken?.contains(value) == true else {
+                        throw LauncherError.message("В значении \(identifier) отсутствует \(value): \(spoken ?? "–")")
+                    }
+                }
+                return rect.rectValue
+            }
+            if node.responds(to: NSSelectorFromString("accessibilityChildren")),
+               let children = node.value(forKey: "accessibilityChildren") as? [NSObject] {
+                remaining.append(contentsOf: children)
+            }
+        }
+        throw LauncherError.message("В тестовом окне отсутствует элемент \(identifier).")
+    }
+}

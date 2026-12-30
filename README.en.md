@@ -6,21 +6,31 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 1.11.1 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.1/Antigravity-Proxy-1.11.1.dmg)** · [SHA-256 checksum](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.1/Antigravity-Proxy-1.11.1.dmg.sha256) · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 1.11.1 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.1/Antigravity-Proxy-1.11.1.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
-> The interface is in Russian. This guide pairs Russian button labels with their English meanings. The app is ad-hoc signed and has not been notarized by Apple. Gatekeeper may block it. If that happens, you can review the source and [build the app locally](#building-from-source).
+Installation
+------------
 
-## Installation
+1. Download the **DMG** using the link above.
+2. Open it and drag **Antigravity Proxy** into **Applications**.
+3. Launch **Antigravity Proxy** from **Applications**.
 
-Download the DMG and checksum file to the same folder. Open Terminal in that folder and run
+Already running 1.11.0 or later? Go to **Дополнительно → Проверить сейчас** (Advanced → Check now). If an update is available, end your session, disconnect the proxy and click **Обновить** (Update).
+
+> The interface is in Russian. Apple has not notarized the app. If macOS blocks launch, you can [build from source](#building-from-source).
+
+<details>
+<summary>Verify the download (optional)</summary>
+
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.1/Antigravity-Proxy-1.11.1.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
 shasum -a 256 -c Antigravity-Proxy-1.11.1.dmg.sha256
 ```
 
-Look for `Antigravity-Proxy-1.11.1.dmg: OK`. If verification fails, leave the image unopened. The checksum confirms that your file matches the published digest. Check the download source as well.
+An `OK` result confirms the download matches the published checksum. If verification fails, do not open the DMG.
 
-Quit the editor and any older launcher. Open the DMG and drag **Antigravity Proxy** into Applications. When upgrading, [select your backup routes again](#upgrading-to-1100).
+</details>
 
 ## Quick start
 

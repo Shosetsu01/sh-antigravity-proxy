@@ -6,7 +6,7 @@
 
 **Запускайте Google Antigravity через свой сервер, сохраняя привычный сетевой маршрут остальных приложений.** Например, рабочий VPN может обслуживать внутренние сайты, а редактор — подключаться к внешним сервисам через ваш VPS. Совместимость зависит от правил рабочего VPN.
 
-**[Скачать DMG 1.11.0 для Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.0/Antigravity-Proxy-1.11.0.dmg)** · [Контрольная сумма SHA-256](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.0/Antigravity-Proxy-1.11.0.dmg.sha256) · [Все выпуски](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Скачать DMG 1.11.1 для Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.1/Antigravity-Proxy-1.11.1.dmg)** · [Контрольная сумма SHA-256](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.1/Antigravity-Proxy-1.11.1.dmg.sha256) · [Все выпуски](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 > Интерфейс на русском языке. Приложение подписано ad-hoc и не прошло нотариализацию Apple. Gatekeeper может заблокировать запуск. В этом случае можно проверить исходный код и [собрать приложение самостоятельно](#сборка-и-обновление).
 
@@ -15,10 +15,10 @@
 Скачайте DMG и файл контрольной суммы в одну папку. Откройте в ней Терминал и проверьте образ.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-1.11.0.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-1.11.1.dmg.sha256
 ```
 
-Дождитесь `Antigravity-Proxy-1.11.0.dmg: OK`. При ошибке не открывайте образ. Контрольная сумма подтверждает совпадение файла с опубликованным образцом. Проверяйте также источник загрузки.
+Дождитесь `Antigravity-Proxy-1.11.1.dmg: OK`. При ошибке не открывайте образ. Контрольная сумма подтверждает совпадение файла с опубликованным образцом. Проверяйте также источник загрузки.
 
 Закройте предыдущую версию лаунчера и редактор. Откройте DMG и перетащите **Antigravity Proxy** в «Программы». При переходе со старой версии [заново выберите резервные маршруты](#обновление-до-1100).
 

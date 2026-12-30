@@ -6,7 +6,7 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 1.11.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.0/Antigravity-Proxy-1.11.0.dmg)** · [SHA-256 checksum](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.0/Antigravity-Proxy-1.11.0.dmg.sha256) · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 1.11.1 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.1/Antigravity-Proxy-1.11.1.dmg)** · [SHA-256 checksum](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.1/Antigravity-Proxy-1.11.1.dmg.sha256) · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 > The interface is in Russian. This guide pairs Russian button labels with their English meanings. The app is ad-hoc signed and has not been notarized by Apple. Gatekeeper may block it. If that happens, you can review the source and [build the app locally](#building-from-source).
 
@@ -15,10 +15,10 @@
 Download the DMG and checksum file to the same folder. Open Terminal in that folder and run
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-1.11.0.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-1.11.1.dmg.sha256
 ```
 
-Look for `Antigravity-Proxy-1.11.0.dmg: OK`. If verification fails, leave the image unopened. The checksum confirms that your file matches the published digest. Check the download source as well.
+Look for `Antigravity-Proxy-1.11.1.dmg: OK`. If verification fails, leave the image unopened. The checksum confirms that your file matches the published digest. Check the download source as well.
 
 Quit the editor and any older launcher. Open the DMG and drag **Antigravity Proxy** into Applications. When upgrading, [select your backup routes again](#upgrading-to-1100).
 

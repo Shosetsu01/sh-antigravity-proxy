@@ -26,6 +26,7 @@ enum SessionChecks {
             try await checkAvailableReserve()
             try await testSession(runner: runner, folder: dir, port: port, appURL: URL(fileURLWithPath: bundle))
             try await testQuickFallback(folder: dir, port: port, appURL: URL(fileURLWithPath: bundle))
+            try await testStartup(folder: dir, port: port, appURL: URL(fileURLWithPath: bundle))
             try await testAutomaticReconnect(port: port, appURL: URL(fileURLWithPath: bundle))
         case "ssh-session-checks":
             let appURL = URL(fileURLWithPath: bundle)
@@ -153,9 +154,10 @@ enum SessionChecks {
         try await eventually("Автоповтор SSH не восстановил сессию") {
             model.proxyPort == port && !model.clientPaused && model.launchedHere && model.reconnectProgress == nil
         }
+        model.disconnectOnExit = true
         model.closeClient()
         try await eventually("Сессия после переподключения SSH не закрылась") { model.refreshStatus(); return !model.keepsLauncherOpen }
-        model.stopOwnedProxy()
+        precondition(model.proxyPort == nil)
         try await eventually("Локальный порт SSH остался открыт") { !ProxyTransport.acceptsLocalSOCKS(port: port) }
         print("OpenSSH: обрыв, пауза, автоматический повторный вход по ключу на том же порту и освобождение порта проверены.")
     }
@@ -218,7 +220,19 @@ enum SessionChecks {
         precondition(model.proxyPort != port && model.launchedHere && ProxyTransport.acceptsLocalSOCKS(port: listener))
         let first = checked.withLock { $0 }
         precondition(first.count == 9 && first.dropLast().allSatisfy { $0 == port } && notifications.isEmpty)
-        fail.withLock { $0.backup = true }
+        let fallbackPort = model.proxyPort
+        fail.withLock { $0.primary = false }
+        await model.checkPrimary()
+        precondition(model.primaryReady && model.proxyPort == fallbackPort)
+        fail.withLock { $0.primary = true }
+        await model.checkPrimary(switchNow: true)
+        precondition(model.primaryFailed && model.proxyPort == fallbackPort && !model.clientPaused)
+        fail.withLock { $0.primary = false }
+        await model.checkPrimary()
+        await model.checkPrimary(switchNow: true)
+        precondition(!model.usingFallback && model.proxyPort == port && model.activeMode == .local)
+        precondition(ProxyTransport.acceptsLocalSOCKS(port: listener) && !ProxyTransport.acceptsLocalSOCKS(port: fallbackPort!))
+        fail.withLock { $0.primary = true; $0.backup = true }
         await model.monitorProxy(now: now + .seconds(60))
         await model.monitorProxy(now: now + .seconds(80))
         try await eventually("Исчерпание обоих маршрутов не завершило попытки") { notifications.count == 1 && model.reconnectProgress == nil }
@@ -445,6 +459,51 @@ enum SessionChecks {
         model.closeClient()
         try await eventually("Редактор не закрылся") { model.refreshStatus(); return !model.keepsLauncherOpen }
         print("Быстрый запуск через резерв и отмена проверены.")
+    }
+
+    private static func testStartup(folder: URL, port: UInt16, appURL: URL) async throws {
+        let suite = "test.antigravity-proxy.startup." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = LauncherModel(defaults: defaults, healthCheck: { $0 == port }, appURL: appURL)
+        precondition(!first.connectAtStartup && !first.hideAfterLaunch && !first.disconnectOnExit)
+        first.mode = .local
+        first.localPort = String(port)
+        first.connectAtStartup = true
+        first.hideAfterLaunch = true
+        first.disconnectOnExit = true
+        first.quickLaunch = true
+        await first.runStartup()
+        precondition(first.proxyPort == nil && !first.notice.isEmpty)
+        await first.connect()
+        precondition(first.proxyPort == port)
+        first.disconnect()
+        let edited = LauncherModel(defaults: defaults, healthCheck: { _ in true }, appURL: appURL)
+        edited.localPort = String(port == 1080 ? 1081 : 1080)
+        await edited.runStartup()
+        precondition(edited.proxyPort == nil && edited.connectionError == nil && !edited.notice.isEmpty)
+        edited.localPort = String(port)
+        let heartbeat = folder.appendingPathComponent("fixture-root")
+        try Data().write(to: heartbeat, options: .atomic)
+        let model = LauncherModel(defaults: defaults, healthCheck: { $0 == port }, appURL: appURL)
+        var hides = 0
+        model.hideLauncher = { hides += 1 }
+        defer { model.closeClient(forcePaused: true); model.stopOwnedProxy() }
+        let lifecycle = LauncherLifecycle()
+        lifecycle.model = model
+        await model.runStartup()
+        precondition(model.startupPending && model.proxyPort == nil && hides == 0)
+        model.networkDidChange(available: true)
+        try await eventually("Автозапуск не открыл редактор") {
+            guard let text = try? String(contentsOf: heartbeat, encoding: .utf8), let count = Int(text) else { return false }
+            return count > 2 && model.launchedHere
+        }
+        precondition(hides == 1 && model.proxyPort == port)
+        model.closeClient()
+        try await eventually("Отключение после закрытия не сработало") { model.refreshStatus(); return model.proxyPort == nil }
+        await model.runStartup()
+        precondition(model.proxyPort == nil && hides == 1 && ProxyTransport.acceptsLocalSOCKS(port: port))
+        print("Startup, edited profile guard, hide, disconnect and external SOCKS ownership OK")
     }
 
     private static func testAutomaticReconnect(port: UInt16, appURL: URL) async throws {

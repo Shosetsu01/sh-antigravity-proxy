@@ -51,6 +51,13 @@ enum LauncherLayoutChecks {
                     precondition(viewport.contains(rect))
                 }
             }
+            try withWindow(content: StartupSettings(model: quick).padding(12), size: narrow) { window, host in
+                let viewport = window.contentRect(forFrameRect: window.frame)
+                for id in ["connect-at-startup", "quick-launch", "disconnect-on-exit"] {
+                    let rect = try frame(of: id, in: host)
+                    precondition(viewport.contains(rect))
+                }
+            }
             try checkLanguage(model: model, choice: choice)
         }
     }

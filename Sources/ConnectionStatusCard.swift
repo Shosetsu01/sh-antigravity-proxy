@@ -29,8 +29,8 @@ struct ConnectionStatusCard: View {
             }
             .padding(12)
 
-            if model.waitingForNetwork {
-                Text(tr("Попытки продолжатся, когда появится сеть.", "Retries will resume when the network returns."))
+            if model.waitingForNetwork || model.startupPending {
+                Text(tr("Подключение продолжится, когда появится сеть.", "Connection will resume when the network returns."))
                     .font(.callout).padding([.horizontal, .bottom], 12)
             } else if let phase = model.connectionPhase {
                 Text(phase)
@@ -53,6 +53,27 @@ struct ConnectionStatusCard: View {
                     .accessibilityIdentifier("connection-error")
             }
 
+            if model.usingFallback {
+                Divider()
+                VStack(alignment: .leading, spacing: 5) {
+                    if model.testingPrimary {
+                        Label(tr("Проверяю основной канал…", "Checking primary route…"), systemImage: "hourglass")
+                    } else if model.primaryReady {
+                        Text(tr("Основной канал доступен. Текущие соединения откроются заново.", "Primary route available. Active connections will reopen."))
+                        Button(tr("Вернуться на основной канал", "Switch back to primary")) {
+                            Task { await model.checkPrimary(switchNow: true) }
+                        }.disabled(!model.canCheckPrimary)
+                    } else {
+                        Text(model.primaryFailed ? tr("Проверка не прошла. Резерв продолжает работать.", "Check failed. Still using fallback.") : tr("Работает резерв", "Using fallback"))
+                        Button(tr("Проверить основной канал", "Check primary route")) {
+                            Task { await model.checkPrimary() }
+                        }.disabled(!model.canCheckPrimary)
+                    }
+                }
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(12)
+            }
             if let statistics = model.connectionStatistics {
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
@@ -87,7 +108,7 @@ struct ConnectionStatusCard: View {
 
     private var badge: some View {
         let state: (text: String, icon: String?, color: Color)
-        if model.waitingForNetwork {
+        if model.waitingForNetwork || model.startupPending {
             state = (tr("Жду сеть", "Waiting for network"), "wifi.slash", .orange)
         } else if let progress = model.reconnectProgress {
             state = (tr("Попытка \(progress.attempt) из \(progress.limit)", "Attempt \(progress.attempt) of \(progress.limit)"), nil, .orange)

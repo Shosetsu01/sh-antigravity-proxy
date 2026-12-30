@@ -6,7 +6,7 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 1.11.1 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.1/Antigravity-Proxy-1.11.1.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 1.12.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.12.0/Antigravity-Proxy-1.12.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 Installation
 ------------
@@ -22,10 +22,10 @@ Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update 
 <details>
 <summary>Verify the download (optional)</summary>
 
-Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.11.1/Antigravity-Proxy-1.11.1.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.12.0/Antigravity-Proxy-1.12.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-1.11.1.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-1.12.0.dmg.sha256
 ```
 
 An `OK` result confirms the download matches the published checksum. If verification fails, do not open the DMG.
@@ -34,11 +34,21 @@ An `OK` result confirms the download matches the published checksum. If verifica
 
 ## Language
 
-The bilingual build follows the order in **System Settings → General → Language & Region**. It uses the first supported language, English or Russian, and defaults to English if neither appears.
+The launcher follows the order in **System Settings → General → Language & Region**. It uses the first supported language, English or Russian, and defaults to English if neither appears.
 
-Choose **Advanced → Language → System default / Русский / English**. The launcher remembers the choice on this Mac. Changing it leaves the editor, active tunnel and saved profiles alone. macOS controls the language of system prompts. The published 1.11.1 DMG still has a Russian interface. In that version, use **Дополнительно → Проверить сейчас** to check for updates.
+Choose **Advanced → Language → System default / Русский / English**. The launcher remembers the choice on this Mac. Changing it leaves the editor, active tunnel and saved profiles alone. macOS controls the language of system prompts.
 
-In the development build, enable **Advanced → Launch Antigravity after connecting** to use **Connect and launch**. The launcher checks the route before starting the editor. After your Mac wakes up, it checks the active connection on the next monitoring cycle.
+## Automation
+
+These options are independent and off by default. Find them under **Advanced**.
+
+1. **Open launcher at login.** Move the app to Applications first. If macOS requires approval, use **Open Login Items**.
+2. **Connect when the launcher opens.** Connect the primary profile manually at least once in 1.12.0. Changing the address, port or SSH key path requires another manual connection. For password authentication, save your password in Keychain. The launcher waits if macOS reports no network path. Reopening its window does not trigger a new connection.
+3. **Launch Antigravity after connecting.** **Connect and launch** checks the route first, including configured fallbacks. An editor that is already running is left alone.
+4. **Hide window after launching Antigravity.** Use the menu bar or Dock to reopen it.
+5. **Disconnect proxy when Antigravity quits.** The launcher stops its own tunnel when the tracked session ends. External SOCKS5 processes keep running.
+
+After your Mac wakes up, the launcher checks the active connection on the next monitoring cycle.
 
 ## Quick start
 
@@ -127,9 +137,11 @@ In **Advanced**, enable automatic reconnection, choose 5, 10 or 15 attempts per 
 
 A notification appears when recovery options run out, or immediately if retries and backups are disabled. **Stop retrying** returns control to you. Retries may reuse a password in session memory. Persistent storage is a separate choice.
 
-In the development build, closing the window keeps the launcher and tunnel running. Click the shield in the menu bar for traffic and session controls. Use **Open launcher** or the Dock to show the window. Choose **Quit** or press ⌘Q to exit. Published version 1.11.1 still blocks window closure during a session.
+About one minute after switching to fallback, the launcher checks the primary profile once on a separate connection if it can reconnect without new credentials. Use **Check primary route** to try again. A successful check reveals **Switch back to primary**. The launcher verifies the route again before switching. A failed check leaves the fallback running. Switching keeps the local port but closes existing connections, which can interrupt requests in progress.
 
-The development build schedules a route check when the network changes. Automatic retries wait while macOS reports no network path. A Wi-Fi connection without internet access may still count as an available path and use the normal retry budget.
+Closing the window keeps the launcher and tunnel running. Click the shield in the menu bar for traffic and session controls. Use **Open launcher** or the Dock to show the window. Choose **Quit** or press ⌘Q to exit.
+
+The launcher schedules a route check when the network changes. Automatic retries wait while macOS reports no network path. A Wi-Fi connection without internet access may still count as an available path and use the normal retry budget.
 
 The launcher blocks quitting while a session is open. **Quit Antigravity** requests a normal quit so the editor can prompt you to save. For a paused session, reconnect or confirm a forced quit, which can discard unsaved work.
 

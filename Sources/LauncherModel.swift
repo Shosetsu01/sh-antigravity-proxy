@@ -143,6 +143,22 @@ final class LauncherModel {
     }
     var notice = ""
     var cleanupWarning: String?
+    var connectAtStartup: Bool {
+        didSet {
+            defaults.set(connectAtStartup, forKey: "connectAtStartup")
+            if !connectAtStartup { startupPending = false }
+        }
+    }
+    var hideAfterLaunch: Bool {
+        didSet { defaults.set(hideAfterLaunch, forKey: "hideAfterLaunch") }
+    }
+    var disconnectOnExit: Bool {
+        didSet { defaults.set(disconnectOnExit, forKey: "disconnectOnExit") }
+    }
+    @ObservationIgnored private var startupHandled = false
+    private(set) var startupPending = false
+    @ObservationIgnored var hideLauncher: (() -> Void)?
+
     var quickLaunch: Bool {
         didSet { defaults.set(quickLaunch, forKey: "quickLaunch") }
     }
@@ -178,9 +194,23 @@ final class LauncherModel {
     private var savedVPS: SavedVPS?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let keychain = VPSKeychain()
-    @ObservationIgnored private var sshProcess: ManagedTransport?
-    @ObservationIgnored private var embeddedProxy: EmbeddedProxyRun?
-    @ObservationIgnored private var sshTraffic: SSHTrafficMeter?
+    private final class TransportSlot {
+        var ssh: ManagedTransport?
+        var embedded: EmbeddedProxyRun?
+        var traffic: SSHTrafficMeter?
+        var owned: ManagedTransport? { ssh ?? embedded?.transport }
+    }
+
+    @ObservationIgnored private var transportSlot = TransportSlot()
+    private var sshProcess: ManagedTransport? { transportSlot.ssh }
+    private var embeddedProxy: EmbeddedProxyRun? { transportSlot.embedded }
+    private var sshTraffic: SSHTrafficMeter? { transportSlot.traffic }
+    private(set) var primaryReady = false
+    private(set) var testingPrimary = false
+    private(set) var primaryFailed = false
+    @ObservationIgnored private var primaryCheckAt: ContinuousClock.Instant?
+    @ObservationIgnored private var primaryProbe: TransportSlot?
+    @ObservationIgnored private var allowPrimaryProbe = false
     @ObservationIgnored private var connectionMeter: ConnectionMeter?
     @ObservationIgnored private var client: ManagedClient?
     @ObservationIgnored private var clientPort: UInt16?
@@ -225,6 +255,9 @@ final class LauncherModel {
         rememberPassword = (defaults.object(forKey: SavedVPS.rememberPasswordKey) as? Bool) ?? true
         probeDomain = defaults.string(forKey: "probeDomain") ?? ""
         bypassHostsText = defaults.string(forKey: Self.bypassHostsKey) ?? ""
+        connectAtStartup = defaults.bool(forKey: "connectAtStartup")
+        hideAfterLaunch = defaults.bool(forKey: "hideAfterLaunch")
+        disconnectOnExit = defaults.bool(forKey: "disconnectOnExit")
         quickLaunch = defaults.bool(forKey: "quickLaunch")
         autoReconnectEnabled = defaults.bool(forKey: Self.autoReconnectKey)
         let savedMode = defaults.string(forKey: "activeProxyMode").flatMap(Mode.init(rawValue:)) ?? .password
@@ -531,12 +564,34 @@ final class LauncherModel {
         }
     }
 
+    func runStartup() async {
+        guard !startupHandled else { return }
+        startupHandled = true
+        guard connectAtStartup else { return }
+        startupPending = true
+        await connectWhenReady()
+    }
+
+    private func connectWhenReady() async {
+        guard startupPending, networkAvailable else { return }
+        startupPending = false
+        refreshStatus()
+        guard !appRunning, proxyPort == nil, !isBusy, ssh.password.isEmpty else { return }
+        guard defaults.stringArray(forKey: "verifiedPrimary") == binding(for: mode),
+              hasConnectionInput(mode, password: ""), canConnect(password: "") else {
+            notice = tr("Для автоподключения сначала подключи этот профиль вручную.", "Connect this profile manually before using automatic startup.")
+            return
+        }
+        await connect(launchAfterConnection: offersQuickLaunch, atStartup: true)
+    }
+
     func startMonitoring() {
         guard monitoring == nil else { return }
         monitoring = Task { [weak self] in
             while !Task.isCancelled, self != nil {
                 self?.refreshStatus()
                 await self?.monitorProxy()
+                self?.schedulePrimaryProbe()
                 try? await Task.sleep(for: .seconds(1))
             }
         }
@@ -561,6 +616,12 @@ final class LauncherModel {
             router = nil
             sessionBypass = []
             if let sessionActivity { ProcessInfo.processInfo.endActivity(sessionActivity); self.sessionActivity = nil }
+            if disconnectOnExit {
+                cancelReconnect()
+                stopOwnedProxy()
+                interruption = nil
+                connectionError = nil
+            }
             if interruption == nil {
                 switch client.process.terminationStatus {
                 case 0: notice = tr("Antigravity закрыт.", "Antigravity closed.")
@@ -580,26 +641,31 @@ final class LauncherModel {
         if confirmed != confirmedSSHConnections { confirmedSSHConnections = confirmed }
     }
 
-    func connect(launchAfterConnection: Bool = false) async {
+    func connect(launchAfterConnection: Bool = false, atStartup: Bool = false) async {
+        startupPending = false
         let password = ssh.password
         guard canConnect(password: password) else { return }
         let shouldLaunch = launchAfterConnection && offersQuickLaunch
         connectionPasswordTarget = currentVPS
         ssh.password = ""
+        allowPrimaryProbe = true
         let primary = mode
         let reserves = configuredFallbackOrder
+        let generation = connectionGeneration
         let secret = await loadConnectionInputs(password: password, modes: [primary] + reserves)
+        guard generation == connectionGeneration, !Task.isCancelled else { return }
         do {
             guard hasConnectionInput(primary, password: secret) else {
                 throw SSHFailure(message: tr("Заполни данные для подключения «\(primary.title)».", "Enter the connection details for \(primary.title)."), requiresUser: true)
             }
-            try await connectOnce(using: primary, password: secret, automatic: false, usesKeychain: password.isEmpty)
+            try await connectOnce(using: primary, password: secret, automatic: atStartup, usesKeychain: password.isEmpty)
             if shouldLaunch { await launch() }
         } catch {
             connectionError = "\(primary.title) — \(error.localizedDescription)"
+            if (error as? SSHFailure)?.requiresUser == true { allowPrimaryProbe = false }
             let available = reserves.filter { canRetry($0, password: secret) }
-            if !available.isEmpty {
-                let retryPrimary = (error as? SSHFailure)?.requiresUser != true
+            let retryPrimary = (error as? SSHFailure)?.requiresUser != true
+            if !available.isEmpty || (atStartup && autoReconnectEnabled && retryPrimary && canRetry(primary, password: secret)) {
                 beginRetries(retryPrimary ? [primary] + available : available, password: secret, startingAt: retryPrimary ? 2 : 1, launchAfterConnection: shouldLaunch)
             }
         }
@@ -661,6 +727,7 @@ final class LauncherModel {
                 throw sshTraffic?.failure ?? SSHFailure(message: embeddedProxy?.failure ?? routeFailure, requiresUser: false)
             }
             refreshStatus()
+            try confirmAttempt(generation: generation)
             var saveWarning: String?
             if !automatic, let vps {
                 connectionPhase = tr("Сохраняю настройки подключения…", "Saving connection settings…")
@@ -699,6 +766,8 @@ final class LauncherModel {
             connectionStatistics = ConnectionStatistics(usesSSH: sshProcess != nil, startedAt: .now)
             proxyPort = port
             activeMode = target
+            primaryCheckAt = target != mode && allowPrimaryProbe ? .now + .seconds(60) : nil
+            if target == mode { defaults.set(binding(for: mode), forKey: "verifiedPrimary") }
             if target == .local { defaults.set(Int(port), forKey: "confirmedLocalProxyPort") }
             // Only the current connection can reuse its password without opening a background Keychain dialog.
             sessionPassword = vps?.password ?? password
@@ -791,6 +860,7 @@ final class LauncherModel {
             try await startClient(supervisor: supervisor, port: port, bypassHosts: bypassHosts)
             notice = tr("Запускаю Antigravity через локальный SOCKS5.", "Starting Antigravity through local SOCKS5.")
             refreshStatus()
+            if hideAfterLaunch && launchedHere { hideLauncher?() }
         } catch {
             notice = error.localizedDescription
         }
@@ -849,8 +919,10 @@ final class LauncherModel {
     var waitingForNetwork: Bool { !networkAvailable && reconnectProgress != nil }
 
     func networkDidChange(available: Bool) {
+        primaryReady = false
         if networkAvailable && !available { networkLossCount += 1 }
         networkAvailable = available
+        if available && startupPending { Task { [weak self] in await self?.connectWhenReady() } }
         scheduleWakeCheck()
     }
 
@@ -951,6 +1023,7 @@ final class LauncherModel {
                         let detail = "\(route.title) — \(error.localizedDescription)"
                         connectionError = detail
                         if let failure = error as? SSHFailure, failure.requiresUser {
+                            if route == mode { allowPrimaryProbe = false }
                             exhausted.append(detail)
                             break
                         }
@@ -996,6 +1069,10 @@ final class LauncherModel {
 
     func stopOwnedProxy(at instant: ContinuousClock.Instant = .now) {
         router?.setEnabled(false)
+        if let probe = primaryProbe {
+            primaryProbe = nil
+            stopTransport(probe, port: nil)
+        }
         if connectionMeter != nil {
             refreshStatistics()
             connectionStatistics?.endedAt = instant
@@ -1003,15 +1080,96 @@ final class LauncherModel {
         }
         connectionGeneration += 1
         sessionPassword = ""
-        let owned = sshProcess ?? embeddedProxy?.transport
-        sshProcess = nil
-        sshTraffic = nil
-        embeddedProxy = nil
-        if let owned, !owned.stop(port: proxyPort) {
-            cleanupWarning = tr("Не удалось подтвердить остановку предыдущего транспорта или удаление его настроек. Проверь процессы и локальный порт.", "Could not confirm that the previous transport stopped or its settings were removed. Check running processes and the local port.")
-        }
+        primaryReady = false
+        primaryFailed = false
+        primaryCheckAt = nil
+        let previous = transportSlot
+        transportSlot = TransportSlot()
+        stopTransport(previous, port: proxyPort)
         proxyPort = nil
         activeMode = nil
+    }
+
+    private func stopTransport(_ slot: TransportSlot, port: UInt16?) {
+        if let owned = slot.owned, !owned.stop(port: port) {
+            cleanupWarning = tr("Не удалось подтвердить остановку предыдущего транспорта или удаление его настроек. Проверь процессы и локальный порт.", "Could not confirm that the previous transport stopped or its settings were removed. Check running processes and the local port.")
+        }
+    }
+
+    var usingFallback: Bool { activeMode != nil && activeMode != mode }
+    var canCheckPrimary: Bool {
+        usingFallback && !isBusy && !testingPrimary && networkAvailable && reconnectProgress == nil
+            && canRetry(mode, password: sessionPassword)
+    }
+
+    private func schedulePrimaryProbe() {
+        guard let due = primaryCheckAt, due <= .now, canCheckPrimary else { return }
+        primaryCheckAt = nil
+        Task { [weak self] in await self?.checkPrimary() }
+    }
+
+    // Keep serving the fallback while independently checking the primary.
+    func checkPrimary(switchNow: Bool = false) async {
+        guard canCheckPrimary, !switchNow || primaryReady, let oldPort = proxyPort else { return }
+        let generation = connectionGeneration
+        let target = mode
+        let candidate = TransportSlot()
+        primaryProbe = candidate
+        testingPrimary = true
+        primaryCheckAt = nil
+        primaryFailed = false
+        primaryReady = false
+        defer {
+            testingPrimary = false
+            if primaryProbe === candidate {
+                primaryProbe = nil
+                stopTransport(candidate, port: nil)
+            }
+        }
+        do {
+            let port: UInt16
+            switch target {
+            case .local:
+                guard let local = ProxyTransport.localPort(localPort), local != router?.port,
+                      local != oldPort, await checkSOCKS(local) else { throw CancellationError() }
+                port = local
+            case .key:
+                port = try await connectSSH(host: profile, authentication: .key(sshKey), automatic: true, into: candidate)
+            case .password:
+                guard let server = currentVPS, server == connectionPasswordTarget, !sessionPassword.isEmpty else { throw CancellationError() }
+                port = try await connectSSH(host: "\(server.login)@\(server.address)", authentication: .password(sshPort: server.port),
+                                            password: sessionPassword, automatic: true, into: candidate)
+            case .shadowsocks, .hysteria:
+                guard let kind = target.managedKind, let saved = installedProfiles[kind] else { throw CancellationError() }
+                port = try await connectEmbedded(saved, into: candidate)
+            }
+            let check = healthFailure
+            let host = probeHost
+            let failure = await Task.detached { check(port, host) }.value
+            guard generation == connectionGeneration, primaryProbe === candidate, mode == target,
+                  proxyPort == oldPort, networkAvailable, !Task.isCancelled else { return }
+            guard failure == nil, candidate.owned?.isAlive != false else { throw CancellationError() }
+            guard switchNow else { primaryReady = true; return }
+            let meter = ConnectionMeter()
+            guard !isBusy, !clientPaused, router?.switchUpstream(to: port, meter: meter) != false else { throw CancellationError() }
+            let previous = transportSlot
+            connectionGeneration += 1
+            primaryProbe = nil
+            transportSlot = candidate
+            proxyPort = port
+            activeMode = target
+            if client != nil { clientPort = port; clientProxyMode = target }
+            connectionMeter = meter
+            connectionStatistics = ConnectionStatistics(usesSSH: sshProcess != nil, startedAt: .now)
+            refreshStatistics()
+            defaults.set(binding(for: target), forKey: "verifiedPrimary")
+            nextHealthCheck = .now + .seconds(10)
+            previousHealthFailure = false
+            notice = tr("Основное соединение восстановлено.", "Back on the primary connection.")
+            stopTransport(previous, port: oldPort)
+        } catch {
+            if generation == connectionGeneration { primaryFailed = true }
+        }
     }
 
     private func checkRoute(_ port: UInt16) async -> String? {
@@ -1029,18 +1187,20 @@ final class LauncherModel {
 
 // Keep transport startup separate from routing and retry decisions.
 extension LauncherModel {
-    private func connectEmbedded(_ profile: RemoteProxyProfile) async throws -> UInt16 {
+    private func connectEmbedded(_ profile: RemoteProxyProfile, into candidate: TransportSlot? = nil) async throws -> UInt16 {
+        let slot = candidate ?? transportSlot
+        let generation = connectionGeneration
         guard let port = await Task.detached(operation: ProxyTransport.freeLoopbackPort).value else {
             throw LauncherError.message(tr("Не удалось подобрать свободный локальный порт.", "Could not find a free local port."))
         }
         try Task.checkCancellation()
-        let generation = connectionGeneration
+        guard generation == connectionGeneration else { throw CancellationError() }
         let run = try await Task.detached { try EmbeddedProxy.start(profile, port: port) }.value
         guard generation == connectionGeneration, !Task.isCancelled else {
             run.transport.stop()
             throw CancellationError()
         }
-        embeddedProxy = run
+        slot.embedded = run
         run.process.terminationHandler = { [weak self] process in
             Task { @MainActor in
                 guard let self, let current = self.embeddedProxy, current.process === process, self.proxyPort != nil else { return }
@@ -1065,9 +1225,11 @@ extension LauncherModel {
     }
 
     private func connectSSH(host: String, authentication: ProxyTransport.SSHAuthentication, password: String? = nil,
-                            automatic: Bool) async throws -> UInt16 {
+                            automatic: Bool, into candidate: TransportSlot? = nil) async throws -> UInt16 {
+        let slot = candidate ?? transportSlot
+        let generation = connectionGeneration
         let selectedPort: UInt16?
-        if let clientPort, clientProxyMode?.isSSH == true { selectedPort = clientPort }
+        if candidate == nil, let clientPort, clientProxyMode?.isSSH == true { selectedPort = clientPort }
         else { selectedPort = await Task.detached(operation: ProxyTransport.freeLoopbackPort).value }
         guard let port = selectedPort else {
             throw LauncherError.message(tr("Не удалось подобрать свободный локальный порт.", "Could not find a free local port."))
@@ -1088,7 +1250,7 @@ extension LauncherModel {
             environment = ProxyTransport.passwordSSHEnvironment(executable: executable, inherited: environment)
         }
         try Task.checkCancellation()
-        let generation = connectionGeneration
+        guard generation == connectionGeneration else { throw CancellationError() }
         let transport = try await Task.detached { [environment] in
             try ManagedTransport.start(arguments: arguments, environment: environment,
                                        payload: Data((password ?? "").utf8), diagnostics: diagnostics)
@@ -1105,8 +1267,8 @@ extension LauncherModel {
                 self.connectionLost(self.sshFailure(ssh).message)
             }
         }
-        sshProcess = transport
-        sshTraffic = meter
+        slot.ssh = transport
+        slot.traffic = meter
         diagnostics.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
             if data.isEmpty {
@@ -1127,9 +1289,9 @@ extension LauncherModel {
         }
         if !process.isRunning {
             await Self.waitForSSHDiagnostics(meter)
-            throw sshFailure(process)
+            throw meter.failure ?? sshFailure(process)
         }
-        throw sshTraffic?.failure ?? SSHFailure(message: tr("SSH не открыл локальный SOCKS5 до истечения времени ожидания.", "SSH timed out while opening the local SOCKS5 proxy."), requiresUser: false)
+        throw meter.failure ?? SSHFailure(message: tr("SSH не открыл локальный SOCKS5 до истечения времени ожидания.", "SSH timed out while opening the local SOCKS5 proxy."), requiresUser: false)
     }
 
     private func sshFailure(_ process: Process) -> SSHFailure {

@@ -65,6 +65,7 @@ struct ProxyLauncherApp: App {
     @NSApplicationDelegateAdaptor(LauncherLifecycle.self) private var lifecycle
     @State private var model = LauncherModel()
     @StateObject private var updates = ReleaseCheck()
+    @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -78,7 +79,9 @@ struct ProxyLauncherApp: App {
                 .onAppear {
                     lifecycle.openLauncher = { [openWindow] in openWindow(id: "launcher") }
                     lifecycle.model = model
+                    model.hideLauncher = { [dismissWindow] in dismissWindow(id: "launcher") }
                     model.startMonitoring()
+                    Task { await model.runStartup() }
                 }
         }
         .defaultPosition(.center)

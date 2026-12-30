@@ -323,9 +323,7 @@ struct LauncherView: View {
                         isExpanded: $showingAdvancedSettings) {
             VStack(alignment: .leading, spacing: 12) {
                 LanguagePicker()
-                Toggle(tr("Запускать Antigravity после подключения", "Launch Antigravity after connecting"), isOn: $model.quickLaunch)
-                    .disabled(model.isBusy || model.reconnectProgress != nil)
-                    .accessibilityIdentifier("quick-launch")
+                StartupSettings(model: model)
                 Divider()
                 ReconnectSettings(model: model)
                 Divider()

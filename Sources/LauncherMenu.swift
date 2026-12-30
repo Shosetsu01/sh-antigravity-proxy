@@ -3,7 +3,7 @@ import SwiftUI
 
 extension LauncherModel {
     var menuSymbol: String {
-        if waitingForNetwork { return "wifi.slash" }
+        if waitingForNetwork || startupPending { return "wifi.slash" }
         if reconnectProgress != nil || connectionPhase != nil { return "arrow.triangle.2.circlepath" }
         if interruption != nil || connectionError != nil { return "exclamationmark.triangle.fill" }
         return proxyPort == nil ? "shield" : "checkmark.shield.fill"

@@ -143,6 +143,17 @@ final class RoutingProxy: @unchecked Sendable {
         }
     }
 
+    func switchUpstream(to port: UInt16, meter: ConnectionMeter) -> Bool {
+        queue.sync {
+            guard !stopped, enabled, listener.state == .ready, port != boundPort,
+                  port > 0, let endpoint = NWEndpoint.Port(rawValue: port) else { return false }
+            closeSessions()
+            upstream = endpoint
+            self.meter = meter
+            return true
+        }
+    }
+
     func resume(upstreamPort: UInt16, meter: ConnectionMeter) -> Bool {
         queue.sync {
             guard !stopped, !enabled, listener.state == .ready, upstreamPort != boundPort,

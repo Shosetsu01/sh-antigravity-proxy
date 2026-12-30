@@ -7,12 +7,13 @@ import UserNotifications
 final class LauncherLifecycle: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     static let lossCategory = "proxy-loss"
     private static let reconnectAction = "reconnect-proxy"
-    private var networkAvailable = true
+    private var networkAvailable: Bool?
     weak var model: LauncherModel? {
         didSet {
-            if let model, model.networkAvailable != networkAvailable {
-                model.networkDidChange(available: networkAvailable)
-            }
+            guard let model else { return }
+            // Login items may open their first window before NWPathMonitor delivers a path.
+            let available = networkAvailable ?? !model.connectAtStartup
+            if model.networkAvailable != available { model.networkDidChange(available: available) }
         }
     }
     var openLauncher: (() -> Void)?

@@ -30,6 +30,11 @@ extension LauncherModel {
     }
 }
 
+enum LauncherVersion {
+    static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+    static let title = "Antigravity Proxy · " + current
+}
+
 struct LauncherMenu: View {
     let model: LauncherModel
     let profileName: String
@@ -38,17 +43,8 @@ struct LauncherMenu: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                Label(tr("Профиль", "Profile"), systemImage: "person.crop.circle")
-                    .foregroundStyle(.secondary).fixedSize().accessibilityHidden(true)
-                Text(profileName).lineLimit(1).truncationMode(.middle).fontWeight(.semibold)
-                    .help(profileName)
-                    .accessibilityLabel(Text(verbatim: tr("Профиль", "Profile") + " · " + profileName))
-                    .accessibilityIdentifier("menu-profile")
-                Spacer(minLength: 0)
-            }
-            ConnectionStatusCard(model: model, compact: true)
-            LauncherActions(model: model)
+            ConnectionStatusCard(model: model, menuProfile: profileName)
+            LauncherActions(model: model, inMenu: true)
                 .disabled(updates.installing || model.isInstalling || NSApp.modalWindow != nil
                           || NSApp.windows.contains { $0.attachedSheet != nil })
             Divider()
@@ -57,7 +53,13 @@ struct LauncherMenu: View {
                     Label(tr("Открыть лаунчер", "Open launcher"), systemImage: "macwindow")
                 }
                 .accessibilityIdentifier("open-launcher")
-                Spacer()
+                Spacer(minLength: 4)
+                Text(verbatim: "v" + LauncherVersion.current)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .help(LauncherVersion.title)
+                    .accessibilityIdentifier("launcher-version")
+                Spacer(minLength: 4)
                 Button(tr("Выйти", "Quit")) { NSApp.terminate(nil) }
                     .disabled(updates.installing)
                     .accessibilityIdentifier("quit-launcher")

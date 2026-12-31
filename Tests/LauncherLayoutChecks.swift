@@ -87,6 +87,9 @@ enum LauncherLayoutChecks {
             try withWindow(content: LauncherMenu(model: quick, profileName: profiles.selectedTitle, updates: updater, openLauncher: {}),
                            size: CGSize(width: 360, height: 390)) { window, host in
                 let viewport = window.contentRect(forFrameRect: window.frame)
+                _ = try frame(of: "launcher-version", in: host, showing: LauncherVersion.current)
+                let connect = try frame(of: "connect-proxy", in: host)
+                precondition(connect.width >= 300, "Menu action should span the card")
                 _ = try frame(of: "menu-profile", in: host, showing: longName)
                 _ = try frame(of: "connection-route", in: host, showing: choice == .en ? "No active route" : "Нет активного маршрута")
                 for id in ["open-launcher", "quit-launcher", "connect-proxy", "connection-status", "menu-profile", "connection-route"] {

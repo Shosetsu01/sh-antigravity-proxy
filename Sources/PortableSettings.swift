@@ -51,7 +51,6 @@ struct TransferPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(tr("Перенос настроек", "Transfer settings")).fontWeight(.medium)
             Text(tr("Только автоповтор, число попыток, быстрый запуск, скрытие окна и отключение после выхода. Подключение на другом Mac настрой отдельно.", "Only automatic retries, retry count, quick launch, window hiding and disconnect on exit. Set up the connection separately on the other Mac."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {

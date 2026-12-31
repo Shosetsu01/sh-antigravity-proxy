@@ -3,7 +3,8 @@ import SwiftUI
 
 struct ConnectionStatusCard: View {
     let model: LauncherModel
-    var compact = false
+    var menuProfile: String?
+    private var compact: Bool { menuProfile != nil }
     private static let artwork = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
         .flatMap { NSImage(contentsOf: $0) } ?? NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
 
@@ -16,9 +17,22 @@ struct ConnectionStatusCard: View {
                     .frame(width: compact ? 40 : 48, height: compact ? 40 : 48)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 6) { routeTitle; Spacer(minLength: 4); badge }
-                        VStack(alignment: .leading, spacing: 4) { routeTitle; badge }
+                    if let menuProfile {
+                        HStack(spacing: 6) {
+                            Text(verbatim: menuProfile)
+                                .font(.headline).lineLimit(1).truncationMode(.middle)
+                                .help(menuProfile)
+                                .accessibilityLabel(Text(verbatim: tr("Профиль", "Profile") + " · " + menuProfile))
+                                .accessibilityIdentifier("menu-profile")
+                            Spacer(minLength: 0)
+                            badge
+                        }
+                        routeTitle
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) { routeTitle; Spacer(minLength: 4); badge }
+                            VStack(alignment: .leading, spacing: 4) { routeTitle; badge }
+                        }
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text("Antigravity").foregroundStyle(.secondary)
@@ -29,6 +43,7 @@ struct ConnectionStatusCard: View {
                     .accessibilityElement(children: .combine)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
 
             if model.waitingForNetwork || model.startupPending {
@@ -102,7 +117,7 @@ struct ConnectionStatusCard: View {
         case .local, .shadowsocks, .hysteria: mode.title
         }
         return Text(compact ? model.menuRoute : title)
-            .font(compact ? .headline : .title3.weight(.semibold))
+            .font(compact ? .callout.weight(.medium) : .title3.weight(.semibold))
             .fixedSize(horizontal: !compact, vertical: true)
             .accessibilityIdentifier("connection-route")
     }

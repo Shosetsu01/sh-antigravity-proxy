@@ -61,11 +61,21 @@ func tr(_ russian: @autoclosure () -> String, _ english: @autoclosure () -> Stri
 
 struct LanguagePicker: View {
     var body: some View {
+        HStack {
+            Text(tr("Язык", "Language"))
+                .accessibilityHidden(true)
+            Spacer()
+            languageMenu
+        }
+    }
+
+    private var languageMenu: some View {
         Picker(tr("Язык", "Language"), selection: Bindable(AppLanguage.shared).selection) {
             Text(tr("Как в системе", "System default")).tag(LanguageChoice.system)
             Text("Русский").tag(LanguageChoice.ru)
             Text("English").tag(LanguageChoice.en)
         }
+        .labelsHidden()
         .pickerStyle(.menu)
         .accessibilityIdentifier("launcher-language")
     }

@@ -70,7 +70,7 @@ struct ProxyLauncherApp: App {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
-        Window("Antigravity Proxy", id: "launcher") {
+        Window(Text(verbatim: LauncherVersion.title), id: "launcher") {
             LauncherView(model: model, updates: updates, profiles: profiles)
                 .environment(\.locale, AppLanguage.shared.locale)
                 .onChange(of: AppLanguage.shared.selection) { _, _ in

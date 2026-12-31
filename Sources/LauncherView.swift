@@ -364,32 +364,65 @@ struct LauncherView: View {
         }
     }
 
+    private func sectionHeading(_ title: String, _ symbol: String) -> some View {
+        Label {
+            Text(title).font(.headline)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 18)
+        }
+        .accessibilityAddTraits(.isHeader)
+    }
+
     private var advancedSettings: some View {
         SettingsSection(title: tr("Дополнительно", "Advanced"), symbol: "slider.horizontal.3", identifier: "advanced-section",
                         isExpanded: $showingAdvancedSettings) {
             VStack(alignment: .leading, spacing: 12) {
                 LanguagePicker()
-                Button(tr("Мастер подключения", "Connection guide")) { guide = .route }
-                    .disabled(!model.canChangeProfile)
-                TransferPanel(model: model)
-                if let profiles { LocalControls(profiles: profiles) }
+                Button { guide = .route } label: {
+                    Label(tr("Мастер подключения", "Connection guide"), systemImage: "wand.and.stars")
+                }
+                .buttonStyle(.link)
+                .disabled(!model.canChangeProfile)
                 Divider()
+                sectionHeading(tr("Запуск и выход", "Startup and exit"), "power")
                 StartupSettings(model: model)
                 Divider()
+                sectionHeading(tr("Соединение", "Connection"), "network")
                 ReconnectSettings(model: model)
                 Divider()
                 fallbackSettings
                 Divider()
                 bypassSettings
                 Divider()
-                Toggle(tr("Проверять обновления при запуске", "Check for updates at launch"), isOn: $checkAtLaunch)
+                HStack {
+                    sectionHeading(tr("Обновления", "Updates"), "arrow.triangle.2.circlepath")
+                    Spacer()
+                    Text(verbatim: "v" + LauncherVersion.current)
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                SettingsSwitch(tr("Проверять обновления при запуске", "Check for updates at launch"), isOn: $checkAtLaunch)
                 Text(tr("Проверка идёт через GitHub вне туннеля редактора. GitHub увидит IP подключения. Установка только по кнопке «Обновить».", "Checks contact GitHub outside the editor tunnel. GitHub sees your IP address. Installation requires clicking Update."))
                     .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button(tr("Проверить сейчас", "Check now")) { updates.check() }
                         .disabled(updates.busy || updates.available != nil)
                     if updates.busy { ProgressView().controlSize(.small) }
                     else { Text(updates.status).font(.caption) }
+                }
+                Divider()
+                DisclosureGroup {
+                    TransferPanel(model: model)
+                } label: {
+                    sectionHeading(tr("Перенос настроек", "Transfer settings"), "square.and.arrow.up")
+                }
+                if let profiles {
+                    Divider()
+                    DisclosureGroup {
+                        LocalControls(profiles: profiles)
+                    } label: {
+                        sectionHeading(tr("Проверка и очистка", "Verification and cleanup"), "macwindow")
+                    }
                 }
             }
         }
@@ -405,12 +438,10 @@ struct LauncherView: View {
                : tr("Сначала настрой Shadowsocks или Hysteria 2 на VPS.", "Set up Shadowsocks or Hysteria 2 on your VPS first."))
             : tr("Сначала настрой другое подключение.", "Set up another connection first.")
         return VStack(alignment: .leading, spacing: 8) {
-            Toggle(tr("Использовать резерв", "Use fallback"), isOn: Binding(
+            SettingsSwitch(tr("Использовать резерв", "Use fallback"), isOn: Binding(
                 get: { !order.isEmpty },
                 set: { model.fallbackOrder = $0 ? Array(available.prefix(2)) : [] }
             ))
-            .toggleStyle(.switch)
-            .controlSize(.small)
             .disabled(locked || available.isEmpty)
             .accessibilityIdentifier("fallback-toggle")
             .overlay {
@@ -548,21 +579,32 @@ struct LauncherView: View {
 
 struct LauncherActions: View {
     let model: LauncherModel
+    var inMenu = false
     @State private var confirmForceClose = false
     private let downloadURL = URL(string: "https://antigravity.google/download")!
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                secondaryAction.fixedSize()
-                Spacer(minLength: 4)
-                primaryAction.fixedSize()
+        Group {
+            if inMenu {
+                VStack(spacing: 8) {
+                    primaryAction
+                    secondaryAction
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        secondaryAction.fixedSize()
+                        Spacer(minLength: 4)
+                        primaryAction.fixedSize()
+                    }
+                    VStack(alignment: .trailing, spacing: 6) {
+                        primaryAction
+                        secondaryAction
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
-            VStack(alignment: .trailing, spacing: 6) {
-                primaryAction
-                secondaryAction
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .controlSize(.large)
         .confirmationDialog(tr("Завершить приостановленный Antigravity?", "Force quit paused Antigravity?"), isPresented: $confirmForceClose) {
@@ -597,6 +639,7 @@ struct LauncherActions: View {
         } else if model.proxyPort == nil {
             Button(action: connect) {
                 Label(connectTitle, systemImage: model.interruption == nil ? "power" : "arrow.clockwise")
+                    .frame(maxWidth: inMenu ? .infinity : nil)
             }
                 .modifier(ActionStyle())
                 .keyboardShortcut(.defaultAction)
@@ -607,6 +650,7 @@ struct LauncherActions: View {
         } else if !model.launchedHere {
             Button { Task { await model.launch() } } label: {
                 Label(tr("Запустить через прокси", "Launch via proxy"), systemImage: "play.fill")
+                    .frame(maxWidth: inMenu ? .infinity : nil)
             }
                 .modifier(ActionStyle())
                 .keyboardShortcut(.defaultAction)
@@ -740,11 +784,7 @@ struct ReconnectSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle(tr("Переподключаться автоматически", "Reconnect automatically"), isOn: $model.autoReconnectEnabled)
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .contain)
+            SettingsSwitch(tr("Переподключаться автоматически", "Reconnect automatically"), isOn: $model.autoReconnectEnabled)
                 .accessibilityIdentifier("auto-reconnect")
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(tr("Попыток на маршрут", "Attempts per route")).font(.callout).foregroundStyle(.secondary)

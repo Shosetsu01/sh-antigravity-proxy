@@ -55,9 +55,13 @@ struct LocalControls: View {
                 Text(status).font(.caption).foregroundStyle(failed ? Color.red : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button(tr("Удалить все профили с Mac…", "Remove all profiles from Mac…"), role: .destructive) {
-                confirm = true
-            }.disabled(!profiles.editable || checking)
+            Divider()
+            Button(role: .destructive) { confirm = true } label: {
+                Label(tr("Удалить все профили с Mac…", "Remove all profiles from Mac…"), systemImage: "trash")
+            }
+            .buttonStyle(.borderless)
+            .tint(.red)
+            .disabled(!profiles.editable || checking)
         }
         .alert(tr("Удалить все профили?", "Remove all profiles?"), isPresented: $confirm) {
             Button(tr("Удалить с Mac", "Remove from Mac"), role: .destructive) {

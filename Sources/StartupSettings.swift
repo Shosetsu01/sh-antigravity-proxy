@@ -10,7 +10,7 @@ struct StartupSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Toggle(tr("Открывать лаунчер при входе в macOS", "Open launcher at login"),
+            SettingsSwitch(tr("Открывать лаунчер при входе в macOS", "Open launcher at login"),
                    isOn: Binding(get: { status == .enabled || status == .requiresApproval }, set: changeLogin))
                 .disabled(changing)
             if status == .requiresApproval || failure != nil {
@@ -18,17 +18,17 @@ struct StartupSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Button(tr("Открыть объекты входа", "Open Login Items")) { SMAppService.openSystemSettingsLoginItems() }
             }
-            Toggle(tr("Подключаться при запуске лаунчера", "Connect when the launcher opens"), isOn: $model.connectAtStartup)
+            SettingsSwitch(tr("Подключаться при запуске лаунчера", "Connect when the launcher opens"), isOn: $model.connectAtStartup)
                 .accessibilityIdentifier("connect-at-startup")
             if model.connectAtStartup {
                 Text(tr("Используется последний проверенный основной профиль. После изменения адреса подключись вручную.", "Uses the last verified primary profile. Connect manually after changing the address."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Toggle(tr("Запускать Antigravity после подключения", "Launch Antigravity after connecting"), isOn: $model.quickLaunch)
+            SettingsSwitch(tr("Запускать Antigravity после подключения", "Launch Antigravity after connecting"), isOn: $model.quickLaunch)
                 .disabled(model.isBusy || model.reconnectProgress != nil)
                 .accessibilityIdentifier("quick-launch")
-            Toggle(tr("Скрывать окно после запуска Antigravity", "Hide window after launching Antigravity"), isOn: $model.hideAfterLaunch)
-            Toggle(tr("Отключать прокси при выходе из Antigravity", "Disconnect proxy when Antigravity quits"), isOn: $model.disconnectOnExit)
+            SettingsSwitch(tr("Скрывать окно после запуска Antigravity", "Hide window after launching Antigravity"), isOn: $model.hideAfterLaunch)
+            SettingsSwitch(tr("Отключать прокси при выходе из Antigravity", "Disconnect proxy when Antigravity quits"), isOn: $model.disconnectOnExit)
                 .accessibilityIdentifier("disconnect-on-exit")
         }
         .onChange(of: phase) { _, value in
@@ -50,5 +50,27 @@ struct StartupSettings: View {
                              "Could not change login settings. Check the installation in Applications and macOS Settings.")
             }
         }
+    }
+}
+
+struct SettingsSwitch: View {
+    let title: String
+    @Binding var isOn: Bool
+
+    init(_ title: String, isOn: Binding<Bool>) {
+        self.title = title
+        _isOn = isOn
+    }
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            Text(title)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .contain)
     }
 }

@@ -6,7 +6,7 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 1.14.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.14.0/Antigravity-Proxy-1.14.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 1.15.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.15.0/Antigravity-Proxy-1.15.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 Installation
 ------------
@@ -22,21 +22,27 @@ Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update 
 <details>
 <summary>Verify the download (optional)</summary>
 
-Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.14.0/Antigravity-Proxy-1.14.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.15.0/Antigravity-Proxy-1.15.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-1.14.0.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-1.15.0.dmg.sha256
 ```
 
 An `OK` result confirms the download matches the published checksum. If verification fails, do not open the DMG.
 
 </details>
 
-## First connection in 1.15.0-dev
+## First connection in 1.15.0
 
-On first launch the preview explains the route, opens connection settings and offers an HTTPS check. Start the editor separately. You can close the guide and reopen it under **Advanced → Connection guide**.
+On first launch the guide explains the route, opens connection settings and offers an HTTPS check. Start the editor separately. You can close the guide and reopen it under **Advanced → Connection guide**.
 
 **Advanced → Transfer settings** saves automatic retries, retry count, quick launch, window hiding and disconnect on exit to JSON. On the other Mac, select a profile, disconnect, click **Import** and review the settings before applying them. Addresses, passwords, keys, bypass rules and automatic startup stay on the original Mac.
+
+Click anywhere on a disclosure row or focus its header and press Space. Under **Advanced → Bypass proxy for**, enable **Loopback exceptions only** to ignore custom bypass rules on the next editor launch. Saved rules are retained. Child processes can ignore proxy settings.
+
+After updating the editor, use **Advanced → Verify Antigravity signature**. This checks Google's signature. Individual features may still be incompatible. Signature verification remains mandatory on launch.
+
+Disconnect before using **Remove all profiles from Mac**. Confirming erases connection settings and profile Keychain items. General preferences, SSH files, exported JSON and VPS services stay in place.
 
 ## Language
 

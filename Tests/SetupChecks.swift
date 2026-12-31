@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 enum SetupChecks {
-    static func run() throws {
+    static func run() async throws {
         let suite = "test.setup." + UUID().uuidString
         let store = UserDefaults(suiteName: suite)!
         defer { store.removePersistentDomain(forName: suite) }
@@ -18,6 +18,10 @@ enum SetupChecks {
         model.ssh.sshLogin = "private-user"
         model.ssh.password = UUID().uuidString
         model.bypassHostsText = "*.private.example"
+        model.strictBypass = true
+        precondition(model.bypassHosts == [] && LauncherModel(defaults: store).strictBypass)
+        model.strictBypass = false
+        precondition(model.bypassHosts?.contains("*.private.example") == true)
         model.probeDomain = "private.example"
         model.autoReconnectLimit = 15
         model.autoReconnectEnabled = true
@@ -41,6 +45,20 @@ enum SetupChecks {
             precondition((try? PortableSettings.read(bytes)) == nil)
         }
         precondition((try? PortableSettings.read(Data(repeating: 32, count: 8193) + data)) == nil)
+        store.set("untouched", forKey: "unrelated")
+        library.save("East", renaming: false)
+        let east = library.selectedID
+        library.model.bypassHostsText = "east.example"
+        var scopes: [UUID?] = []
+        do {
+            try await library.eraseProfiles { _ in throw CocoaError(.fileWriteUnknown) }
+            preconditionFailure("Storage error swallowed")
+        } catch { precondition(library.entries.count == 2 && library.editable) }
+        try await library.eraseProfiles { scopes.append($0) }
+        precondition(scopes == [nil, east] && library.entries.count == 1)
+        precondition(library.shouldOfferGuide && library.model.bypassHostsText.isEmpty)
+        precondition(store.string(forKey: "unrelated") == "untouched")
+        precondition(store.object(forKey: "verifiedPrimary") == nil)
         print("First run, legacy settings and allowlisted transfer checks passed")
     }
 }

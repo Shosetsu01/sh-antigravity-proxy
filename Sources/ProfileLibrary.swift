@@ -68,6 +68,34 @@ final class ProfileLibrary {
 
     func dismissGuide() { root.set(true, forKey: "setupGuideDismissed") }
 
+    func eraseProfiles(removingSecrets: (UUID?) async throws -> Void) async throws {
+        guard editable else { throw CocoaError(.fileWriteNoPermission) }
+        var failure: Error?
+        await model.whileCheckingProfiles {
+            do {
+                for entry in entries {
+                    try await removingSecrets(entry.id == Self.original ? nil : entry.id)
+                }
+            } catch { failure = error }
+        }
+        if let failure { throw failure }
+        for entry in entries where entry.id != Self.original {
+            root.removePersistentDomain(forName: "local.antigravity-proxy.launcher.profile." + entry.id.uuidString)
+        }
+        let profileKeys = [Self.key, "setupGuideDismissed", "verifiedPrimary", "activeProxyMode",
+            SavedVPS.defaultsKey, SavedVPS.rememberPasswordKey, "fallbackRouteBindings", "fallbackProxyOrder",
+            "sshProfileName", "sshPrivateKeyPath", "localProxyPort", "confirmedLocalProxyPort",
+            "probeDomain", "strictBypass", LauncherModel.bypassHostsKey, "connectAtStartup", "hideAfterLaunch",
+            "disconnectOnExit", "quickLaunch", "autoReconnect", "reconnectLimit", "managedEndpoints", "savedManagedProxyKinds"]
+        for key in profileKeys { root.removeObject(forKey: key) }
+        catalog = Catalog(entries: [Entry(id: Self.original, name: "")], selected: Self.original)
+        model.retireProfile()
+        model = LauncherModel(defaults: root)
+        modelID = UUID()
+        results.removeAll()
+        didActivate?(model)
+    }
+
     private func persist() {
         if let data = try? JSONEncoder().encode(catalog) { root.set(data, forKey: Self.key) }
     }

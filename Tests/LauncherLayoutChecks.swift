@@ -24,6 +24,7 @@ enum LauncherLayoutChecks {
         }
         for choice in [LanguageChoice.ru, .en] {
             language.selection = choice
+            try checkDisclosure()
             let updater = ReleaseCheck()
             updater.showUpdaterError(NSError(domain: SUSparkleErrorDomain, code: 1000)) {}
             let meter = SSHTrafficMeter(port: 1080)
@@ -142,6 +143,29 @@ enum LauncherLayoutChecks {
             }
         }
         print("Кнопка просмотра скрипта видна в 340×340.")
+    }
+
+    private static func checkDisclosure() throws {
+        var expanded = false
+        let control = DisclosureGroup(tr("Адреса без прокси", "Bypass proxy for"),
+                                      isExpanded: Binding(get: { expanded }, set: { expanded = $0 })) {
+            Text("example")
+        }.disclosureGroupStyle(FullRowDisclosure()).padding(10)
+        try withWindow(content: control, size: CGSize(width: 340, height: 100)) { window, host in
+            for x in [220.0, 40.0] {
+                let previous = expanded
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    guard let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 50),
+                          modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                          windowNumber: window.windowNumber, context: nil, eventNumber: 1,
+                          clickCount: 1, pressure: 1) else { throw LauncherError.message("Mouse event unavailable") }
+                    window.sendEvent(event)
+                }
+                settle(window)
+                guard expanded != previous else { throw LauncherError.message("Disclosure click failed at \(x)") }
+            }
+        }
+        print("Full-width disclosure clicks passed")
     }
 
     private static func checkFieldFocus() throws {

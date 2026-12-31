@@ -89,6 +89,7 @@ struct LauncherView: View {
                 .padding(.vertical, 10)
         }
         .frame(minWidth: 340, minHeight: 300)
+        .disclosureGroupStyle(FullRowDisclosure())
         .background(FieldFocusDismissal())
         .disabled(updates.installing)
         .task { if checkAtLaunch && Bundle.main.bundleURL.pathExtension == "app" { updates.checkAtStartup() } }
@@ -367,6 +368,7 @@ struct LauncherView: View {
                 Button(tr("Мастер подключения", "Connection guide")) { guide = .route }
                     .disabled(!model.canChangeProfile)
                 TransferPanel(model: model)
+                if let profiles { LocalControls(profiles: profiles) }
                 Divider()
                 StartupSettings(model: model)
                 Divider()
@@ -494,8 +496,12 @@ struct LauncherView: View {
     private var bypassSettings: some View {
         DisclosureGroup(tr("Адреса без прокси", "Bypass proxy for"), isExpanded: $editingBypassHosts) {
             VStack(alignment: .leading, spacing: 6) {
+                Toggle(tr("Только локальные исключения", "Loopback exceptions only"), isOn: $model.strictBypass)
+                Text(tr("В этом режиме список ниже игнорируется со следующего запуска редактора. Дочерние программы могут игнорировать параметры прокси.", "When enabled, the list below is ignored on the next editor launch. Child processes can ignore proxy settings."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 TextField(tr("Например, *.example.test, dev.local", "Example: *.example.test, dev.local"), text: $model.bypassHostsText, axis: .vertical)
                     .lineLimit(1...3)
+                    .disabled(model.strictBypass)
                     .accessibilityLabel(tr("Адреса без прокси", "Bypass proxy for"))
                 Text(tr("Укажи домены или IP через запятую. *.example.test включает сам домен и все поддомены. Некоторые команды, включая curl, также пропускают поддомены без звёздочки. Изменения применятся при следующем запуске Antigravity.", "Separate domains or IP addresses with commas. *.example.test includes the domain and all its subdomains. Some tools, including curl, also bypass subdomains without an asterisk. Changes apply the next time you launch Antigravity."))
                     .font(.callout)

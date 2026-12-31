@@ -163,6 +163,9 @@ final class LauncherModel {
 
     private(set) var routeStats = RouteStats()
     private(set) var lastProbe: String?
+    var strictBypass: Bool {
+        didSet { defaults.set(strictBypass, forKey: "strictBypass") }
+    }
     var bypassHostsText: String {
         didSet { defaults.set(bypassHostsText, forKey: Self.bypassHostsKey) }
     }
@@ -280,6 +283,7 @@ final class LauncherModel {
         savedVPS = saved
         rememberPassword = (defaults.object(forKey: SavedVPS.rememberPasswordKey) as? Bool) ?? true
         probeDomain = defaults.string(forKey: "probeDomain") ?? ""
+        strictBypass = defaults.bool(forKey: "strictBypass")
         bypassHostsText = defaults.string(forKey: Self.bypassHostsKey) ?? ""
         connectAtStartup = defaults.bool(forKey: "connectAtStartup")
         hideAfterLaunch = defaults.bool(forKey: "hideAfterLaunch")
@@ -567,7 +571,7 @@ final class LauncherModel {
         installationError = nil
     }
 
-    var bypassHosts: [String]? { ProxyTransport.parseBypassHosts(bypassHostsText) }
+    var bypassHosts: [String]? { strictBypass ? [] : ProxyTransport.parseBypassHosts(bypassHostsText) }
 
     var canLaunch: Bool { !isBusy && proxyPort != nil && appInstalled && !appRunning && bypassHosts != nil }
 

@@ -63,14 +63,15 @@ private enum SSHPasswordPrompt {
 
 struct ProxyLauncherApp: App {
     @NSApplicationDelegateAdaptor(LauncherLifecycle.self) private var lifecycle
-    @State private var model = LauncherModel()
+    @State private var profiles = ProfileLibrary()
+    private var model: LauncherModel { profiles.model }
     @StateObject private var updates = ReleaseCheck()
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
         Window("Antigravity Proxy", id: "launcher") {
-            LauncherView(model: model, updates: updates)
+            LauncherView(model: model, updates: updates, profiles: profiles)
                 .environment(\.locale, AppLanguage.shared.locale)
                 .onChange(of: AppLanguage.shared.selection) { _, _ in
                     LauncherLifecycle.registerNotificationActions()
@@ -78,11 +79,15 @@ struct ProxyLauncherApp: App {
                 .modifier(LauncherDismissBehavior(locked: model.isInstalling || updates.installing))
                 .onAppear {
                     lifecycle.openLauncher = { [openWindow] in openWindow(id: "launcher") }
-                    lifecycle.model = model
-                    model.hideLauncher = { [dismissWindow] in dismissWindow(id: "launcher") }
-                    model.startMonitoring()
-                    Task { await model.runStartup() }
+                    profiles.didActivate = { [weak lifecycle = lifecycle, dismissWindow] current in
+                        lifecycle?.model = current
+                        current.hideLauncher = { dismissWindow(id: "launcher") }
+                        current.startMonitoring()
+                    }
+                    profiles.didActivate?(model)
+                    Task { [model] in await model.runStartup() }
                 }
+                .id(profiles.modelID)
         }
         .defaultPosition(.center)
         .defaultSize(width: 480, height: 510)

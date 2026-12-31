@@ -25,6 +25,9 @@ struct SavedVPS: Codable {
 }
 
 actor VPSKeychain {
+    private let suffix: String
+    init(scope: UUID? = nil) { suffix = scope.map { "." + $0.uuidString } ?? "" }
+
     private struct Entry: Codable {
         let profile: VPSProfile
         let password: String
@@ -38,7 +41,7 @@ actor VPSKeychain {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "local.antigravity-proxy.launcher.vps",
-            kSecAttrAccount as String: "last-vps-password",
+            kSecAttrAccount as String: "last-vps-password" + suffix,
         ]
     }
 
@@ -81,13 +84,16 @@ protocol ManagedProxyStore: Actor {
 }
 
 actor ManagedProxyKeychain: ManagedProxyStore {
+    private let suffix: String
+    init(scope: UUID? = nil) { suffix = scope.map { "." + $0.uuidString } ?? "" }
+
     private struct StorageError: Error {}
 
     private func query(for kind: ManagedProxyKind) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "local.antigravity-proxy.launcher.managed-proxy",
-            kSecAttrAccount as String: kind.rawValue,
+            kSecAttrAccount as String: kind.rawValue + suffix,
         ]
     }
 

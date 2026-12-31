@@ -13,6 +13,7 @@ struct LauncherView: View {
     @Bindable var model: LauncherModel
     @AppStorage("checkGitHubAtLaunch") private var checkAtLaunch = true
     @ObservedObject var updates: ReleaseCheck
+    var profiles: ProfileLibrary? = nil
     @State private var choosingKey = false
     @State private var editingBypassHosts = false
     @State private var showingConnectionSettings = true
@@ -97,6 +98,7 @@ struct LauncherView: View {
     private var settings: some View {
         VStack(alignment: .leading, spacing: 16) {
             ConnectionStatusCard(model: model).id("status")
+            if let profiles { ProfileControls(profiles: profiles) }
 
             if let interruption = model.interruptionMessage {
                 Label(interruption, systemImage: "exclamationmark.triangle.fill")
@@ -415,10 +417,26 @@ struct LauncherView: View {
                     }
                 }
                 .disabled(locked)
-                ForEach(order, id: \.self) { route in
-                    if let endpoint = model.endpoint(for: route) {
-                        Text("\(route.title) · \(endpoint)").font(.caption).fixedSize(horizontal: false, vertical: true)
+                if order.count == 2 {
+                    List {
+                        ForEach(order, id: \.self) { route in
+                            HStack {
+                                Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
+                                Text(route.title + " · " + (model.endpoint(for: route) ?? ""))
+                                    .font(.caption).lineLimit(1).truncationMode(.middle)
+                                    .help(model.endpoint(for: route) ?? "")
+                            }
+                        }
+                        .onMove { indices, offset in
+                            guard !locked, model.configuredFallbackOrder == order else { return }
+                            var updated = order
+                            updated.move(fromOffsets: indices, toOffset: offset)
+                            model.fallbackOrder = updated
+                        }
                     }
+                    .listStyle(.plain).frame(height: 68).disabled(locked)
+                } else if let endpoint = model.endpoint(for: first) {
+                    Text(first.title + " · " + endpoint).font(.caption).fixedSize(horizontal: false, vertical: true)
                 }
                 Text(tr("После основного маршрута лаунчер пробует резервы по порядку.", "If the primary route fails, the launcher tries the fallback routes in order."))
                     .font(.caption)

@@ -1,0 +1,140 @@
+import SwiftUI
+
+@MainActor
+@Observable
+final class ProfileLibrary {
+    struct Entry: Identifiable, Codable, Equatable {
+        let id: UUID
+        var name: String
+        var title: String { name.isEmpty ? tr("Основной", "Default") : name }
+    }
+
+    enum Result { case available, failed, skipped }
+    private struct Catalog: Codable {
+        var entries: [Entry]
+        var selected: UUID
+    }
+
+    private static let original = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+    private static let key = "profileCatalog.v1"
+    private let root: UserDefaults
+    private let make: (UUID?) -> LauncherModel?
+    @ObservationIgnored var didActivate: ((LauncherModel) -> Void)?
+    private var catalog: Catalog
+    private(set) var model: LauncherModel
+    private(set) var modelID = UUID()
+    private(set) var unavailable = false
+    private(set) var checking: Entry?
+    private(set) var results: [UUID: Result] = [:]
+    var entries: [Entry] { catalog.entries }
+    var selectedID: UUID { catalog.selected }
+    var editable: Bool { !unavailable && checking == nil && model.canChangeProfile }
+
+    init(root: UserDefaults = .standard, factory: ((UUID?) -> LauncherModel?)? = nil) {
+        self.root = root
+        let build: (UUID?) -> LauncherModel? = factory ?? { scope in
+            guard let scope else { return LauncherModel(defaults: root) }
+            guard let store = UserDefaults(suiteName: "local.antigravity-proxy.launcher.profile." + scope.uuidString) else { return nil }
+            return LauncherModel(defaults: store, scope: scope)
+        }
+        make = build
+        // Preserve the original preferences and Keychain accounts, including for downgrades.
+        let initial = Catalog(entries: [Entry(id: Self.original, name: "")], selected: Self.original)
+        if let data = root.data(forKey: Self.key),
+           let saved = try? JSONDecoder().decode(Catalog.self, from: data),
+           Set(saved.entries.map(\.id)).count == saved.entries.count,
+           saved.entries.contains(where: { $0.id == Self.original }),
+           saved.entries.contains(where: { $0.id == saved.selected }),
+           let current = build(saved.selected == Self.original ? nil : saved.selected) {
+            catalog = saved
+            model = current
+        } else {
+            catalog = initial
+            let current = build(nil) ?? LauncherModel(defaults: root)
+            model = current
+            if root.object(forKey: Self.key) != nil {
+                unavailable = true
+                current.skipStartup()
+            }
+        }
+    }
+
+    private func persist() {
+        if let data = try? JSONEncoder().encode(catalog) { root.set(data, forKey: Self.key) }
+    }
+
+    func valid(_ name: String, renaming: Bool) -> Bool {
+        let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !value.isEmpty && value.count <= 48 && !entries.contains {
+            (!renaming || $0.id != selectedID) && $0.title.localizedCaseInsensitiveCompare(value) == .orderedSame
+        }
+    }
+
+    func save(_ name: String, renaming: Bool) {
+        guard editable, valid(name, renaming: renaming) else { return }
+        let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if renaming, let index = entries.firstIndex(where: { $0.id == selectedID }) {
+            catalog.entries[index].name = value
+            persist()
+        } else {
+            let item = Entry(id: UUID(), name: value)
+            guard let next = make(item.id) else { return }
+            catalog.entries.append(item)
+            activate(next, id: item.id)
+        }
+    }
+
+    func move(_ indices: IndexSet, to offset: Int) {
+        guard editable else { return }
+        catalog.entries.move(fromOffsets: indices, toOffset: offset)
+        persist()
+    }
+
+    func select(_ id: UUID) {
+        guard editable, id != selectedID, entries.contains(where: { $0.id == id }),
+              let next = make(id == Self.original ? nil : id) else { return }
+        activate(next, id: id)
+    }
+
+    private func activate(_ next: LauncherModel, id: UUID) {
+        if checking == nil { results.removeAll() }
+        model.retireProfile()
+        next.skipStartup()
+        model = next
+        catalog.selected = id
+        modelID = UUID()
+        didActivate?(next)
+        persist()
+    }
+
+    func check(connect: Bool) async {
+        guard editable, model.networkAvailable else { return }
+        results.removeAll()
+        defer { checking = nil }
+        await model.whileCheckingProfiles {
+            for entry in entries {
+                guard !Task.isCancelled, model.networkAvailable else { return }
+                checking = entry
+                guard let candidate = make(entry.id == Self.original ? nil : entry.id) else {
+                    results[entry.id] = .failed
+                    continue
+                }
+                // A password-mode draft is only persisted after a successful manual connection.
+                if entry.id == selectedID && (candidate.endpoint(for: candidate.mode) != model.endpoint(for: model.mode)
+                    || !model.ssh.password.isEmpty) {
+                    results[entry.id] = .skipped
+                    continue
+                }
+                let result = await candidate.connectVerifiedPrimary()
+                results[entry.id] = result
+                if result == .available {
+                    if connect && !Task.isCancelled && model.networkAvailable {
+                        activate(candidate, id: entry.id)
+                        return
+                    }
+                    candidate.disconnect()
+                }
+            }
+        }
+    }
+}

@@ -38,6 +38,14 @@ The launcher follows the order in **System Settings → General → Language & R
 
 Choose **Advanced → Language → System default / Русский / English**. The launcher remembers the choice on this Mac. Changing it leaves the editor, active tunnel and saved profiles alone. macOS controls the language of system prompts.
 
+## Multiple servers in 1.14.0-dev
+
+The preview calls your existing profile **Default**. It keeps the original preferences and Keychain entries in place. To roll back, quit the editor and launcher and reinstall the previous DMG. Version 1.13.0 will see only the original profile.
+
+1. Disconnect the proxy. Click **+** next to the profile, choose a name and connect manually. Each profile has separate bypass rules, fallback routes and Keychain entries. Save the password in Keychain for unattended password authentication.
+2. Open **Priority and availability** and drag the profiles into order. **Check all** tests the primary routes and shuts down temporary tunnels. External SOCKS5 services keep running. If a profile is skipped, check its settings and connect manually.
+3. **Connect by priority** keeps the first reachable route connected. When your preferred server recovers, disconnect and click again. Profile switching is locked during a managed editor session. Each profile retains its own reconnect rules. Drag two fallback routes to reorder them under Advanced.
+
 ## Automation
 
 These options are independent and off by default. Find them under **Advanced**.

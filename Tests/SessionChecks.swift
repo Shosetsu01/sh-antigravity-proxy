@@ -38,6 +38,7 @@ enum SessionChecks {
             try await testAutomaticReconnect(port: port, appURL: URL(fileURLWithPath: bundle))
         case "ssh-session-checks":
             let appURL = URL(fileURLWithPath: bundle)
+            try await ProfileChecks.run(folder: dir, appURL: appURL)
             try await testSSHSession(runner: runner, folder: dir, appURL: appURL)
             try await testFallback(runner: runner, folder: dir, port: port, appURL: appURL)
         case "fixture-owner":

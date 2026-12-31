@@ -218,7 +218,7 @@ final class LauncherModel {
 
     private var savedVPS: SavedVPS?
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let keychain = VPSKeychain()
+    @ObservationIgnored private let keychain: VPSKeychain
     private final class TransportSlot {
         var ssh: ManagedTransport?
         var embedded: EmbeddedProxyRun?
@@ -256,7 +256,7 @@ final class LauncherModel {
     @ObservationIgnored private let appURL: URL
 
     init(defaults: UserDefaults = .standard,
-         managedKeychain: any ManagedProxyStore = ManagedProxyKeychain(),
+         scope: UUID? = nil, managedKeychain: (any ManagedProxyStore)? = nil,
          verifyProfile: ((RemoteProxyProfile) async throws -> Void)? = nil,
          healthCheck: (@Sendable (UInt16) -> Bool)? = nil,
          retryDelay: @escaping @Sendable (Int) -> Duration = { .seconds(min($0 * 2, 15)) },
@@ -264,7 +264,8 @@ final class LauncherModel {
          sshConfiguration: URL? = nil, appURL: URL = ProxyTransport.appURL) {
         let saved = SavedVPS.read(from: defaults)
         self.defaults = defaults
-        self.managedKeychain = managedKeychain
+        self.keychain = VPSKeychain(scope: scope)
+        self.managedKeychain = managedKeychain ?? ManagedProxyKeychain(scope: scope)
         self.verifyProfile = verifyProfile
         managedEndpoints = defaults.dictionary(forKey: "managedEndpoints") as? [String: String] ?? [:]
         if let healthCheck {
@@ -586,6 +587,44 @@ final class LauncherModel {
             } catch {
                 notice = tr("Не удалось удалить запись из Связки ключей. Её можно удалить в приложении «Связка ключей».", "Could not remove the entry from Keychain. You can delete it in Keychain Access.")
             }
+        }
+    }
+
+    var canChangeProfile: Bool {
+        !updateBlocked && !startupPending && !testingPrimary && !diagnostics.running
+    }
+
+    func skipStartup() { startupHandled = true }
+
+    func retireProfile() {
+        monitoring?.cancel()
+        monitoring = nil
+        startupHandled = true
+        ssh.password = ""
+        shadowsocksLink = ""
+        hysteriaLink = ""
+    }
+
+    func whileCheckingProfiles(_ action: () async -> Void) async {
+        guard canChangeProfile else { return }
+        isBusy = true
+        defer { isBusy = false }
+        await action()
+    }
+
+    func connectVerifiedPrimary() async -> ProfileLibrary.Result {
+        let target = mode
+        guard canChangeProfile, bypassHosts != nil, ProxyTransport.validProbeHost(probeHost),
+              defaults.stringArray(forKey: "verifiedPrimary") == binding(for: target),
+              hasConnectionInput(target, password: "") else { return .skipped }
+        connectionPasswordTarget = currentVPS
+        let secret = await loadConnectionInputs(password: "", modes: [target])
+        guard canRetry(target, password: secret), !Task.isCancelled else { return .skipped }
+        do {
+            try await connectOnce(using: target, password: secret, automatic: true, usesKeychain: true)
+            return .available
+        } catch {
+            return .failed
         }
     }
 

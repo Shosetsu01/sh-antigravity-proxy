@@ -38,6 +38,14 @@ enum LauncherLayoutChecks {
                 let picker = try frame(of: "launcher-language", in: host)
                 precondition(viewport.contains(picker))
             }
+            let profiles = ProfileLibrary(root: defaults)
+            try withWindow(content: ProfileControls(profiles: profiles).padding(12), size: narrow) { window, host in
+                let viewport = window.contentRect(forFrameRect: window.frame)
+                for id in ["profile-picker", "profile-add"] {
+                    let control = try frame(of: id, in: host)
+                    precondition(viewport.contains(control))
+                }
+            }
             let quick = LauncherModel(defaults: defaults, appURL: Bundle.main.bundleURL)
             quick.refreshStatus()
             quick.quickLaunch = true

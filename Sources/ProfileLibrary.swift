@@ -60,6 +60,22 @@ final class ProfileLibrary {
                 current.skipStartup()
             }
         }
+        bindReserve()
+    }
+
+    func target(_ id: UUID) throws -> ReserveTarget {
+        guard !unavailable, id != selectedID, let entry = entries.first(where: { $0.id == id }),
+              let candidate = make(id == Self.original ? nil : id) else {
+            throw LauncherError.message(tr("Резервный профиль недоступен.", "Backup profile unavailable."))
+        }
+        return try model.reserveTarget(candidate, entry: entry)
+    }
+
+    private func bindReserve() {
+        model.resolveReserve = { [weak self] id in
+            guard let self else { throw CancellationError() }
+            return try self.target(id)
+        }
     }
 
     var shouldOfferGuide: Bool {
@@ -85,7 +101,7 @@ final class ProfileLibrary {
         for entry in entries where entry.id != Self.original {
             root.removePersistentDomain(forName: "local.antigravity-proxy.launcher.profile." + entry.id.uuidString)
         }
-        let profileKeys = [Self.key, "setupGuideDismissed", "verifiedPrimary", "activeProxyMode",
+        let profileKeys = [Self.key, "profileReserve.v1", "setupGuideDismissed", "verifiedPrimary", "activeProxyMode",
             SavedVPS.defaultsKey, SavedVPS.rememberPasswordKey, "fallbackRouteBindings", "fallbackProxyOrder",
             "sshProfileName", "sshPrivateKeyPath", "localProxyPort", "confirmedLocalProxyPort",
             "probeDomain", "strictBypass", LauncherModel.bypassHostsKey, "connectAtStartup", "hideAfterLaunch",
@@ -96,6 +112,7 @@ final class ProfileLibrary {
         model = LauncherModel(defaults: root)
         modelID = UUID()
         results.removeAll()
+        bindReserve()
         didActivate?(model)
     }
 
@@ -149,6 +166,7 @@ final class ProfileLibrary {
         model = next
         catalog.selected = id
         modelID = UUID()
+        bindReserve()
         didActivate?(next)
         persist()
     }

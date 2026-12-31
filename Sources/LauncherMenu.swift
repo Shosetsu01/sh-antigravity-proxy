@@ -12,7 +12,9 @@ extension LauncherModel {
         case .hysteria, .shadowsocks: activeMode.title
         }
         let role: String
-        if !usingFallback {
+        if let activeReserveTitle {
+            role = tr("Резерв", "Backup") + " · " + activeReserveTitle
+        } else if !usingFallback {
             role = tr("Основной", "Primary")
         } else if let index = configuredFallbackOrder.firstIndex(of: activeMode) {
             role = tr("Резерв \(index + 1)", "Fallback \(index + 1)")

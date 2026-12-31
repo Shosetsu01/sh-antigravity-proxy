@@ -72,6 +72,10 @@ enum LauncherLayoutChecks {
                     precondition(viewport.contains(control))
                 }
             }
+            try withWindow(content: ProfileReserveSettings(profiles: profiles).padding(12), size: narrow) { window, host in
+                let picker = try frame(of: "reserve-profile", in: host)
+                precondition(window.contentRect(forFrameRect: window.frame).contains(picker))
+            }
             let dark = LauncherView(model: profiles.model, updates: updater, profiles: profiles)
                 .environment(\.colorScheme, .dark)
             profiles.dismissGuide()

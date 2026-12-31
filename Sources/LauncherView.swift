@@ -391,6 +391,10 @@ struct LauncherView: View {
                 ReconnectSettings(model: model)
                 Divider()
                 fallbackSettings
+                if let profiles, profiles.entries.count > 1 {
+                    Divider()
+                    ProfileReserveSettings(profiles: profiles)
+                }
                 Divider()
                 bypassSettings
                 Divider()

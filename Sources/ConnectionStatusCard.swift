@@ -73,6 +73,12 @@ struct ConnectionStatusCard: View {
             if model.usingFallback {
                 Divider()
                 VStack(alignment: .leading, spacing: 5) {
+                    if let title = model.activeReserveTitle, !compact {
+                        Text(tr("Резервный профиль", "Backup profile") + " · " + title).fontWeight(.medium)
+                    }
+                    if model.primarySuccesses == 1 && !model.primaryFailed {
+                        Text(tr("Первая проверка прошла. Нужна ещё одна.", "First check passed. One more required."))
+                    }
                     if model.testingPrimary {
                         Label(tr("Проверяю основной канал…", "Checking primary route…"), systemImage: "hourglass")
                     } else if model.primaryReady {

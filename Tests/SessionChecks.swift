@@ -39,6 +39,7 @@ enum SessionChecks {
         case "ssh-session-checks":
             let appURL = URL(fileURLWithPath: bundle)
             try await ProfileChecks.run(folder: dir, appURL: appURL)
+            try await testBackupProfile(runner: runner, folder: dir, appURL: appURL)
             try await testSSHSession(runner: runner, folder: dir, appURL: appURL)
             try await testFallback(runner: runner, folder: dir, port: port, appURL: appURL)
         case "fixture-owner":
@@ -120,6 +121,100 @@ enum SessionChecks {
         let stored = await store.profile(for: .hysteria)
         precondition(stored == nil && !model.hasManagedProfile(.hysteria) && model.configuredFallbackOrder.isEmpty)
         print("Проверены черновик SSH, привязка резерва, ошибки маршрута и хранилища, локальное удаление.")
+    }
+
+    private static func testBackupProfile(runner: URL, folder: URL, appURL: URL) async throws {
+        let suite = "test.reserve." + UUID().uuidString
+        let first = UserDefaults(suiteName: suite)!
+        let second = UserDefaults(suiteName: suite + ".other")!
+        defer {
+            first.removePersistentDomain(forName: suite)
+            second.removePersistentDomain(forName: suite + ".other")
+        }
+        let config = folder.appendingPathComponent("reserve_config")
+        let working = try String(contentsOf: folder.appendingPathComponent("ssh_config"), encoding: .utf8)
+        try working.write(to: config, atomically: true, encoding: .utf8)
+        let lost = OSAllocatedUnfairLock(initialState: false)
+        let build: (UUID?) -> LauncherModel? = { scope in
+            LauncherModel(defaults: scope == nil ? first : second, scope: scope,
+                          healthCheck: { port in !lost.withLock { $0 } && ProxyTransport.acceptsLocalSOCKS(port: port) },
+                          retryDelay: { _ in .milliseconds(50) }, sshConfiguration: config, appURL: appURL)
+        }
+        let library = ProfileLibrary(root: first, factory: build)
+        let original = library.selectedID
+        library.save("South", renaming: false)
+        let backup = library.selectedID
+        library.model.mode = .key
+        library.model.ssh.sshProfile = "loopback-secondary"
+        await library.model.connect()
+        precondition(library.model.proxyPort != nil)
+        library.model.disconnect()
+        library.select(original)
+        library.model.mode = .key
+        library.model.ssh.sshProfile = "loopback-test"
+        precondition(library.model.profileReserve == nil)
+        library.model.bypassHostsText = "*.internal.example"
+        precondition((try? library.target(backup)) == nil)
+        second.set("*.internal.example", forKey: LauncherModel.bypassHostsKey)
+        library.model.profileReserve = try library.target(backup).binding
+        let restored = ProfileLibrary(root: first, factory: build)
+        let model = restored.model
+        precondition(model.profileReserve?.id == backup)
+        defer { model.cancelReconnect(); model.closeClient(forcePaused: true); model.stopOwnedProxy() }
+        await model.connect()
+        guard let port = model.proxyPort else { throw LauncherError.message(model.notice) }
+        let path = folder.appendingPathComponent("child-proxy")
+        if FileManager.default.fileExists(atPath: path.path) { try FileManager.default.removeItem(at: path) }
+        try await model.startClient(supervisor: runner, port: port, bypassHosts: model.bypassHosts!)
+        try await eventually("Missing fixture port") { FileManager.default.fileExists(atPath: path.path) }
+        let url = try String(contentsOf: path, encoding: .utf8)
+        let listener = UInt16(URL(string: url)!.port!)
+        let closed = ProxyTransport.freeLoopbackPort()!
+        try ("Host loopback-test\n Port \(closed)\n" + working).write(to: config, atomically: true, encoding: .utf8)
+        lost.withLock { $0 = true }
+        await model.monitorProxy(now: .now + .seconds(15))
+        await model.monitorProxy(now: .now + .seconds(30))
+        precondition(model.clientPaused)
+        lost.withLock { $0 = false }
+        try await eventually("Second SSH server did not restore the session") {
+            model.activeReserveTitle == "South" && !model.clientPaused && model.reconnectProgress == nil
+        }
+        precondition(restored.selectedID == original && model.usingFallback && model.menuRoute.contains("South"))
+        precondition(ProxyTransport.acceptsLocalSOCKS(port: listener))
+        try working.write(to: config, atomically: true, encoding: .utf8)
+        await model.checkPrimary()
+        precondition(!model.primaryReady)
+        model.networkDidChange(available: false)
+        model.networkDidChange(available: true)
+        await model.checkPrimary()
+        precondition(!model.primaryReady)
+        await model.checkPrimary()
+        precondition(model.primaryReady)
+        await model.checkPrimary(switchNow: true)
+        precondition(!model.usingFallback && model.activeReserveTitle == nil && ProxyTransport.acceptsLocalSOCKS(port: listener))
+        second.set("*.changed.example", forKey: LauncherModel.bypassHostsKey)
+        try ("Host loopback-test\n Port \(closed)\n" + working).write(to: config, atomically: true, encoding: .utf8)
+        lost.withLock { $0 = true }
+        await model.monitorProxy(now: .now + .seconds(15))
+        await model.monitorProxy(now: .now + .seconds(30))
+        try await eventually("Expected rejected backup") { model.reconnectProgress == nil }
+        precondition(model.proxyPort == nil && model.clientPaused && model.connectionError != nil)
+        second.set("*.internal.example", forKey: LauncherModel.bypassHostsKey)
+        let bothDown = "Host loopback-test loopback-secondary\n Port \(closed)\n" + working
+        try bothDown.write(to: config, atomically: true, encoding: .utf8)
+        lost.withLock { $0 = false }
+        await model.connect()
+        try await eventually("Both SSH endpoints should be unavailable") { model.reconnectProgress == nil }
+        precondition(model.clientPaused && model.proxyPort == nil && model.activeReserveTitle == nil)
+        try working.write(to: config, atomically: true, encoding: .utf8)
+        await model.connect()
+        precondition(!model.clientPaused && !model.usingFallback && model.proxyPort != nil)
+        precondition(ProxyTransport.acceptsLocalSOCKS(port: listener))
+        print("Both SSH endpoints down, paused session and recovery on original listener OK")
+        model.disconnectOnExit = true
+        model.closeClient()
+        try await eventually("Fixture still active") { model.refreshStatus(); return !model.keepsLauncherOpen }
+        print("Two SSH profiles, fixed listener, policy rejection, network reset and confirmed return OK")
     }
 
     private static func testSSHSession(runner: URL, folder: URL, appURL: URL) async throws {
@@ -250,11 +345,13 @@ enum SessionChecks {
         let fallbackPort = model.proxyPort
         fail.withLock { $0.primary = false }
         await model.checkPrimary()
+        await model.checkPrimary()
         precondition(model.primaryReady && model.proxyPort == fallbackPort)
         fail.withLock { $0.primary = true }
         await model.checkPrimary(switchNow: true)
         precondition(model.primaryFailed && model.proxyPort == fallbackPort && !model.clientPaused)
         fail.withLock { $0.primary = false }
+        await model.checkPrimary()
         await model.checkPrimary()
         await model.checkPrimary(switchNow: true)
         precondition(!model.usingFallback && model.proxyPort == port && model.activeMode == .local)

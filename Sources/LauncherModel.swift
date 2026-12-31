@@ -100,6 +100,32 @@ final class LauncherModel {
         }
     }
 
+    var routeIdentity: [String] { binding(for: mode) }
+    var verifiedForReserve: Bool {
+        defaults.stringArray(forKey: "verifiedPrimary") == routeIdentity && hasConnectionInput(mode, password: "")
+    }
+    @ObservationIgnored var resolveReserve: ((UUID) throws -> ReserveTarget)?
+    var profileReserve: ProfileReserve? {
+        didSet {
+            if let profileReserve {
+                defaults.set(try? JSONEncoder().encode(profileReserve), forKey: "profileReserve.v1")
+            } else {
+                defaults.removeObject(forKey: "profileReserve.v1")
+            }
+        }
+    }
+    private(set) var activeReserveTitle: String?
+    private(set) var primarySuccesses = 0
+
+    private func checkedReserve() throws -> ReserveTarget {
+        guard let saved = profileReserve, let resolveReserve else { throw CancellationError() }
+        let target = try resolveReserve(saved.id)
+        guard target.binding == saved, client == nil || sessionBypass.sorted() == saved.rules else {
+            throw LauncherError.message(tr("Профиль или исключения изменились. Подтверди резерв заново.", "Profile or bypass rules changed. Confirm the backup again."))
+        }
+        return target
+    }
+
     private(set) var activeMode: Mode?
     var shadowsocksLink = ""
     var hysteriaLink = ""
@@ -269,6 +295,7 @@ final class LauncherModel {
          sshConfiguration: URL? = nil, appURL: URL = ProxyTransport.appURL) {
         let saved = SavedVPS.read(from: defaults)
         self.defaults = defaults
+        profileReserve = defaults.data(forKey: "profileReserve.v1").flatMap { try? JSONDecoder().decode(ProfileReserve.self, from: $0) }
         self.keychain = VPSKeychain(scope: scope)
         self.managedKeychain = managedKeychain ?? ManagedProxyKeychain(scope: scope)
         self.verifyProfile = verifyProfile
@@ -358,7 +385,7 @@ final class LauncherModel {
         case .key: return ProxyTransport.validSSHHost(profile)
         case .local:
             guard let port = ProxyTransport.localPort(localPort) else { return false }
-            return clientPort == nil || clientPort == port || !configuredFallbackOrder.isEmpty
+            return clientPort == nil || clientPort == port || profileReserve != nil || !configuredFallbackOrder.isEmpty
         case .shadowsocks: return hasManagedProfile(.shadowsocks)
         case .hysteria: return hasManagedProfile(.hysteria)
         }
@@ -738,7 +765,7 @@ final class LauncherModel {
             if (error as? SSHFailure)?.requiresUser == true { allowPrimaryProbe = false }
             let available = reserves.filter { canRetry($0, password: secret) }
             let retryPrimary = (error as? SSHFailure)?.requiresUser != true
-            if !available.isEmpty || (atStartup && autoReconnectEnabled && retryPrimary && canRetry(primary, password: secret)) {
+            if profileReserve != nil || !available.isEmpty || (atStartup && autoReconnectEnabled && retryPrimary && canRetry(primary, password: secret)) {
                 beginRetries(retryPrimary ? [primary] + available : available, password: secret, startingAt: retryPrimary ? 2 : 1, launchAfterConnection: shouldLaunch)
             }
         }
@@ -760,7 +787,7 @@ final class LauncherModel {
         return password
     }
 
-    private func connectOnce(using target: Mode, password: String, automatic: Bool, usesKeychain: Bool = false) async throws {
+    private func connectOnce(using target: Mode, password: String, automatic: Bool, usesKeychain: Bool = false, reserve: ReserveTarget? = nil) async throws {
         isBusy = true
         connectionPhase = target.isSSH ? tr("Открываю SSH-туннель…", "Opening SSH tunnel…") : tr("Подключаю \(target.title)…", "Connecting to \(target.title)…")
         notice = ""
@@ -771,23 +798,32 @@ final class LauncherModel {
         do {
             let port: UInt16
             var vps: (server: VPSProfile, password: String)?
+            let source = reserve?.model ?? self
+            let credentials = reserve == nil ? password : await source.loadConnectionInputs(password: "", modes: [target])
+            if let reserve {
+                try Task.checkCancellation()
+                guard source.canRetry(target, password: credentials),
+                      try checkedReserve().binding == reserve.binding else {
+                    throw SSHFailure(message: tr("Данные резерва недоступны.", "Backup credentials unavailable."), requiresUser: true)
+                }
+            }
             switch target {
             case .password:
-                guard let currentVPS, currentVPS == connectionPasswordTarget else { throw LauncherError.message(tr("Проверь данные VPS.", "Check your VPS details.")) }
-                let secret = try await passwordForVPS(currentVPS, enteredPassword: password)
+                guard let currentVPS = source.currentVPS, reserve != nil || currentVPS == connectionPasswordTarget else { throw LauncherError.message(tr("Проверь данные VPS.", "Check your VPS details.")) }
+                let secret = try await source.passwordForVPS(currentVPS, enteredPassword: credentials)
                 vps = (currentVPS, secret)
                 port = try await connectSSH(host: "\(currentVPS.login)@\(currentVPS.address)",
                                             authentication: .password(sshPort: currentVPS.port),
                                             password: secret, automatic: automatic)
             case .key:
-                port = try await connectSSH(host: profile, authentication: .key(sshKey), automatic: automatic)
+                port = try await connectSSH(host: source.profile, authentication: .key(source.sshKey), automatic: automatic)
             case .local:
-                guard let local = ProxyTransport.localPort(localPort), await checkSOCKS(local) else {
+                guard let local = ProxyTransport.localPort(source.localPort), local != router?.port, await checkSOCKS(local) else {
                     throw LauncherError.message(tr("На указанном локальном порту не отвечает SOCKS5 без пароля. Проверь, что внешний прокси запущен.", "No passwordless SOCKS5 proxy responded on the specified local port. Check that the external proxy is running."))
                 }
                 port = local
             case .shadowsocks, .hysteria:
-                guard let kind = target.managedKind, let saved = installedProfiles[kind] else {
+                guard let kind = target.managedKind, let saved = source.installedProfiles[kind] else {
                     throw SSHFailure(message: tr("Профиль недоступен. Проверь Связку ключей или импортируй подключение заново.", "Profile unavailable. Check Keychain or import the connection again."), requiresUser: true)
                 }
                 port = try await connectEmbedded(saved)
@@ -808,6 +844,9 @@ final class LauncherModel {
                 connectionPhase = tr("Сохраняю настройки подключения…", "Saving connection settings…")
                 saveWarning = await saveVPS(vps.server, password: vps.password, usesKeychain: usesKeychain)
                 try confirmAttempt(generation: generation)
+            }
+            if let reserve {
+                guard networkAvailable, try checkedReserve().binding == reserve.binding else { throw CancellationError() }
             }
             let meter = ConnectionMeter()
             let resuming = clientPaused
@@ -841,19 +880,21 @@ final class LauncherModel {
             connectionStatistics = ConnectionStatistics(usesSSH: sshProcess != nil, startedAt: .now)
             proxyPort = port
             activeMode = target
-            primaryCheckAt = target != mode && allowPrimaryProbe ? .now + .seconds(60) : nil
-            if target == mode { defaults.set(binding(for: mode), forKey: "verifiedPrimary") }
-            if target == .local { defaults.set(Int(port), forKey: "confirmedLocalProxyPort") }
+            activeReserveTitle = reserve?.title
+            primarySuccesses = 0
+            primaryCheckAt = usingFallback && allowPrimaryProbe ? .now + .seconds(60) : nil
+            if !usingFallback { defaults.set(binding(for: mode), forKey: "verifiedPrimary") }
+            if reserve == nil && target == .local { defaults.set(Int(port), forKey: "confirmedLocalProxyPort") }
             // Only the current connection can reuse its password without opening a background Keychain dialog.
-            sessionPassword = vps?.password ?? password
+            sessionPassword = reserve == nil ? (vps?.password ?? password) : password
             refreshStatistics()
             let restored = interruption != nil
             if let connectionStatistics { diagnostics.begin(connectionStatistics, restored: restored) }
-            if target != mode { diagnostics.record(.fallback) }
+            if usingFallback { diagnostics.record(.fallback) }
             interruption = nil
             connectionError = nil
             notice = restored ? (resuming && launchedHere ? tr("Соединение восстановлено. Antigravity продолжает работу.", "Connection restored. Antigravity has resumed.") : tr("Соединение восстановлено.", "Connection restored.")) : tr("Прокси подключён.", "Proxy connected.")
-            if target != mode { notice += tr(" Работает резерв — \(target.title).", " Using fallback via \(target.title).") }
+            if usingFallback { notice += tr(" Работает резерв — \(target.title).", " Using fallback via \(target.title).") }
             if let saveWarning { notice += " " + saveWarning }
             nextHealthCheck = .now + .seconds(10)
             previousHealthFailure = false
@@ -1001,6 +1042,8 @@ final class LauncherModel {
 
     func networkDidChange(available: Bool) {
         primaryReady = false
+        primarySuccesses = 0
+        if usingFallback && allowPrimaryProbe { primaryCheckAt = .now + .seconds(60) }
         if networkAvailable && !available { networkLossCount += 1 }
         if networkAvailable != available {
             diagnostics.result = nil
@@ -1057,7 +1100,7 @@ final class LauncherModel {
         notice = ""
         let reserves = configuredFallbackOrder
         let routes = ([mode] + reserves).filter { canRetry($0, password: password) }
-        if (autoReconnectEnabled || !reserves.isEmpty), !routes.isEmpty {
+        if profileReserve != nil || ((autoReconnectEnabled || !reserves.isEmpty) && !routes.isEmpty) {
             beginRetries(routes, password: password)
         } else {
             notifyInterruption()
@@ -1074,7 +1117,8 @@ final class LauncherModel {
     }
 
     private func beginRetries(_ routes: [Mode], password: String, startingAt: Int = 1, launchAfterConnection: Bool = false) {
-        guard reconnectTask == nil, let first = routes.first else { return }
+        guard reconnectTask == nil, !routes.isEmpty || profileReserve != nil else { return }
+        let first = routes.first ?? mode
         let limit = Self.reconnectLimits.contains(autoReconnectLimit) ? autoReconnectLimit : Self.reconnectLimits[0]
         reconnectProgress = .init(attempt: startingAt, limit: limit, mode: first)
         reconnectTask = Task { [weak self] in
@@ -1088,12 +1132,16 @@ final class LauncherModel {
         defer { reconnectProgress = nil; connectionPhase = nil; reconnectTask = nil }
         var exhausted: [String] = []
         do {
-            for (index, route) in routes.enumerated() {
+            let queue = routes + (profileReserve == nil ? [] : [mode])
+            for (index, route) in queue.enumerated() {
+                let crossProfile = index == routes.count
                 let firstAttempt = index == 0 ? startingAt : 1
                 var attempt = firstAttempt
                 while attempt <= limit {
                     reconnectProgress = .init(attempt: attempt, limit: limit, mode: route)
-                    connectionPhase = index > 0 && attempt == 1
+                    connectionPhase = crossProfile
+                        ? tr("Проверяю резервный профиль…", "Checking backup profile…")
+                        : index > 0 && attempt == 1
                         ? tr("Перехожу на резерв — \(route.title)…", "Switching to fallback via \(route.title)…")
                         : tr("Жду перед следующей попыткой…", "Waiting to retry…")
                     if networkAvailable { try await Task.sleep(for: retryDelay(attempt)) }
@@ -1104,7 +1152,15 @@ final class LauncherModel {
                     diagnostics.record(.retry)
                     let lossesBeforeAttempt = networkLossCount
                     do {
-                        try await connectOnce(using: route, password: password, automatic: true)
+                        var reserve: ReserveTarget?
+                        if crossProfile {
+                            do { reserve = try checkedReserve() }
+                            catch {
+                                exhausted.append(error.localizedDescription)
+                                break
+                            }
+                        }
+                        try await connectOnce(using: route, password: password, automatic: true, reserve: reserve)
                         return
                     } catch {
                         try Task.checkCancellation()
@@ -1112,10 +1168,11 @@ final class LauncherModel {
                             continue
                         }
                         diagnostics.record(.failed)
-                        let detail = "\(route.title) — \(error.localizedDescription)"
+                        let title = crossProfile ? tr("Резервный профиль", "Backup profile") : route.title
+                        let detail = "\(title) — \(error.localizedDescription)"
                         connectionError = detail
                         if let failure = error as? SSHFailure, failure.requiresUser {
-                            if route == mode { allowPrimaryProbe = false }
+                            if !crossProfile && route == mode { allowPrimaryProbe = false }
                             exhausted.append(detail)
                             break
                         }
@@ -1183,6 +1240,8 @@ final class LauncherModel {
         stopTransport(previous, port: proxyPort)
         proxyPort = nil
         activeMode = nil
+        activeReserveTitle = nil
+        primarySuccesses = 0
     }
 
     private func stopTransport(_ slot: TransportSlot, port: UInt16?) {
@@ -1191,7 +1250,7 @@ final class LauncherModel {
         }
     }
 
-    var usingFallback: Bool { activeMode != nil && activeMode != mode }
+    var usingFallback: Bool { activeMode != nil && (activeMode != mode || activeReserveTitle != nil) }
     var canCheckPrimary: Bool {
         usingFallback && !isBusy && !testingPrimary && networkAvailable && reconnectProgress == nil
             && canRetry(mode, password: sessionPassword)
@@ -1207,6 +1266,7 @@ final class LauncherModel {
     func checkPrimary(switchNow: Bool = false) async {
         guard canCheckPrimary, !switchNow || primaryReady, let oldPort = proxyPort else { return }
         let generation = connectionGeneration
+        let losses = networkLossCount
         let target = mode
         let candidate = TransportSlot()
         primaryProbe = candidate
@@ -1216,6 +1276,9 @@ final class LauncherModel {
         primaryReady = false
         defer {
             testingPrimary = false
+            if generation == connectionGeneration && usingFallback && allowPrimaryProbe && !primaryReady {
+                primaryCheckAt = .now + .seconds(60)
+            }
             if primaryProbe === candidate {
                 primaryProbe = nil
                 stopTransport(candidate, port: nil)
@@ -1242,9 +1305,13 @@ final class LauncherModel {
             let host = probeHost
             let failure = await Task.detached { check(port, host) }.value
             guard generation == connectionGeneration, primaryProbe === candidate, mode == target,
-                  proxyPort == oldPort, networkAvailable, !Task.isCancelled else { return }
+                  proxyPort == oldPort, networkAvailable, losses == networkLossCount, !Task.isCancelled else { return }
             guard failure == nil, candidate.owned?.isAlive != false else { throw CancellationError() }
-            guard switchNow else { primaryReady = true; return }
+            guard switchNow else {
+                primarySuccesses += 1
+                primaryReady = primarySuccesses >= 2
+                return
+            }
             let meter = ConnectionMeter()
             guard !isBusy, !clientPaused, router?.switchUpstream(to: port, meter: meter) != false else { throw CancellationError() }
             let previous = transportSlot
@@ -1253,6 +1320,8 @@ final class LauncherModel {
             transportSlot = candidate
             proxyPort = port
             activeMode = target
+            activeReserveTitle = nil
+            primarySuccesses = 0
             if client != nil { clientPort = port; clientProxyMode = target }
             connectionMeter = meter
             connectionStatistics = ConnectionStatistics(usesSSH: sshProcess != nil, startedAt: .now)
@@ -1267,7 +1336,7 @@ final class LauncherModel {
             notice = tr("Основное соединение восстановлено.", "Back on the primary connection.")
             stopTransport(previous, port: oldPort)
         } catch {
-            if generation == connectionGeneration { primaryFailed = true }
+            if generation == connectionGeneration { primaryFailed = true; primarySuccesses = 0 }
         }
     }
 

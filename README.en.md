@@ -6,7 +6,7 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 2.1.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.1.0/Antigravity-Proxy-2.1.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 2.2.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.2.0/Antigravity-Proxy-2.2.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 Installation
 ------------
@@ -22,10 +22,10 @@ Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update 
 <details>
 <summary>Verify the download (optional)</summary>
 
-Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.1.0/Antigravity-Proxy-2.1.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.2.0/Antigravity-Proxy-2.2.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-2.1.0.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-2.2.0.dmg.sha256
 ```
 
 An `OK` result confirms the download matches the published checksum. If verification fails, do not open the DMG.
@@ -185,7 +185,11 @@ In **Advanced**, enable automatic reconnection, choose 5, 10 or 15 attempts per 
 
 A notification appears when recovery options run out, or immediately if retries and backups are disabled. **Stop retrying** returns control to you. Retries may reuse a password in session memory. Persistent storage is a separate choice.
 
-About one minute after switching to fallback, the launcher checks the primary profile once on a separate connection if it can reconnect without new credentials. Use **Check primary route** to try again. A successful check reveals **Switch back to primary**. The launcher verifies the route again before switching. A failed check leaves the fallback running. Switching keeps the local port but closes existing connections, which can interrupt requests in progress.
+In **Advanced → Backup profile**, choose a second profile with the same connection method and a different endpoint or SSH alias. Connect it manually first. For unattended password login, save that profile’s password in Keychain. Review the order and enable **Switch automatically**. This option is off by default.
+
+The launcher tries the current profile’s routes first, then the selected backup profile’s primary route. It never follows the second profile’s fallback queue. Confirm the backup again after changing the endpoint, key path or bypass policy. SSH aliases are compared literally. Check their destinations manually if you edit your SSH configuration. The editor keeps its local port and session rules. If all routes fail, the session stays paused.
+
+While on backup, the launcher probes the primary route about once per minute over a separate connection when unattended login is possible. After two consecutive successes, you can switch back manually. The launcher checks again before switching. In-flight requests may be interrupted.
 
 Closing the window keeps the launcher and tunnel running. Click the duck in the menu bar for traffic and session controls. Use **Open launcher** or the Dock to show the window. Choose **Quit** or press ⌘Q to exit.
 

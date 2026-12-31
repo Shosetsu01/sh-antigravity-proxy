@@ -94,7 +94,7 @@ struct ProxyLauncherApp: App {
         .windowResizability(.contentMinSize)
 
         MenuBarExtra {
-            LauncherMenu(model: model, updates: updates) {
+            LauncherMenu(model: model, profileName: profiles.selectedTitle, updates: updates) {
                 lifecycle.showLauncher()
             }
             .environment(\.locale, AppLanguage.shared.locale)

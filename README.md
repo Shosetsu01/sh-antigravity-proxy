@@ -6,7 +6,7 @@
 
 **Запускайте Google Antigravity через свой сервер, сохраняя привычный сетевой маршрут остальных приложений.** Например, рабочий VPN может обслуживать внутренние сайты, а редактор — подключаться к внешним сервисам через ваш VPS. Совместимость зависит от правил рабочего VPN.
 
-**[Скачать DMG 2.0.0 для Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.0/Antigravity-Proxy-2.0.0.dmg)** · [Все выпуски](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Скачать DMG 2.0.1 для Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.1/Antigravity-Proxy-2.0.1.dmg)** · [Все выпуски](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 Установка
 ------------
@@ -22,15 +22,21 @@
 <details>
 <summary>Как проверить скачанный файл (необязательно)</summary>
 
-До открытия DMG сохраните [файл SHA-256](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.0/Antigravity-Proxy-2.0.0.dmg.sha256) в ту же папку. Откройте в ней Терминал и выполните команду.
+До открытия DMG сохраните [файл SHA-256](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.1/Antigravity-Proxy-2.0.1.dmg.sha256) в ту же папку. Откройте в ней Терминал и выполните команду.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-2.0.0.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-2.0.1.dmg.sha256
 ```
 
 Если видите `OK`, файл совпадает с опубликованным образцом. При ошибке не открывайте DMG.
 
 </details>
+
+## Меню в 2.0.1
+
+Нажмите утку в строке меню. В открывшейся панели видны выбранный профиль и фактический маршрут, например «Резерв 2 · SSH». До успешного подключения и после обрыва отображается «Нет активного маршрута». Подробности ошибок доступны в основном окне. Лаунчер не добавляет в меню адрес VPS или логин. Если имя профиля содержит личные данные, переименуйте его перед демонстрацией экрана.
+
+Чтобы поменять приоритет без перетаскивания, откройте «Приоритет и доступность» и выберите «Выше» или «Ниже» в контекстном меню профиля. Эти действия также доступны через меню действий VoiceOver.
 
 ## Интерфейс 2.0
 

@@ -43,12 +43,16 @@ plutil -replace CFBundleIdentifier -string "$identifier" "$info"
 plutil -replace CFBundleName -string UpdateProbe "$info"
 plutil -replace SUPublicEDKey -string "$public" "$info"
 plutil -replace SUFeedURL -string "${base}appcast.xml" "$info"
-plutil -replace CFBundleVersion -string 1 "$info"
-plutil -replace CFBundleShortVersionString -string 1.0.0 "$info"
+targetBuild=$(plutil -extract CFBundleVersion raw "$info")
+targetVersion=$(plutil -extract CFBundleShortVersionString raw "$info")
+sourceBuild=23
+plutil -replace CFBundleVersion -string "$sourceBuild" "$info"
+plutil -replace CFBundleShortVersionString -string 1.15.0 "$info"
 codesign --force --sign - "$app"
 ditto "$app" "$target"
-plutil -replace CFBundleVersion -string 2 "$target/Contents/Info.plist"
-plutil -replace CFBundleShortVersionString -string 1.0.1 "$target/Contents/Info.plist"
+plutil -insert UpdateProbeTarget -bool YES "$target/Contents/Info.plist"
+plutil -replace CFBundleVersion -string "$targetBuild" "$target/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string "$targetVersion" "$target/Contents/Info.plist"
 codesign --force --sign - "$target"
 hdiutil create -quiet -volname UpdateProbe -srcfolder payload -fs HFS+ -format UDZO feed/test.dmg
 "$sdk/bin/generate_appcast" --ed-key-file "$work/key" --download-url-prefix "$base" "$work/feed"
@@ -64,16 +68,17 @@ attempt() {
     wait "$pid" || true
     if [[ $1 == reject ]]; then
         grep -Fq -e "Ошибка обновления ($2)" -e "Update error ($2)" install/result
-        [[ $(plutil -extract CFBundleVersion raw "$info") == 1 ]]
+        [[ $(plutil -extract CFBundleVersion raw "$info") == "$sourceBuild" ]]
     else
         grep -q '^restarted ' install/result
         [[ $(cat install/result) != "restarted $pid" ]]
-        [[ $(plutil -extract CFBundleVersion raw "$info") == 2 ]]
+        [[ $(plutil -extract CFBundleVersion raw "$info") == "$targetBuild" ]]
     fi
     codesign --verify --deep --strict "$app"
 }
+"$app/Contents/MacOS/AntigravityProxy" seed
 echo 'Tampered feed'
-sed -i '' 's/1\.0\.1/1.0.2/g' feed/appcast.xml
+sed -i '' 's|</title>| altered</title>|g' feed/appcast.xml
 attempt reject 1000
 cp original.xml feed/appcast.xml
 echo 'Tampered DMG'
@@ -83,6 +88,21 @@ python3 -c 'with open("feed/test.dmg", "r+b") as image:
     image.write(bytes([first ^ 1]))'
 attempt reject 4005
 cp original.dmg feed/test.dmg
-echo 'Valid feed and DMG'
-attempt install
+for version in 1.15.0 2.0.0-dev 2.0.0; do
+    if [[ $version != 1.15.0 ]]; then
+        if [[ $version == 2.0.0 ]]; then sourceBuild=24; else sourceBuild=23; fi
+        plutil -replace CFBundleVersion -string "$sourceBuild" "$info"
+        plutil -replace CFBundleShortVersionString -string "$version" "$info"
+        codesign --force --sign - "$app"
+        "$app/Contents/MacOS/AntigravityProxy" seed
+    fi
+    echo "Sparkle fixture $version ($sourceBuild) -> $targetVersion ($targetBuild)"
+    ditto "$app" "$work/rollback.app"
+    attempt install
+    mv "$app" "$work/updated-$version.app"
+    mv "$work/rollback.app" "$app"
+    codesign --verify --deep --strict "$app"
+    "$app/Contents/MacOS/AntigravityProxy" verify-rollback
+    echo "Verified preferences after update and rollback from $version"
+done
 echo 'Sparkle verified replacement and relaunch OK'

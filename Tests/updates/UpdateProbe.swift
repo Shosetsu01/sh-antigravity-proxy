@@ -10,6 +10,29 @@ enum UpdateProbe {
             print(key.publicKey.rawRepresentation.base64EncodedString())
             return
         }
+        guard let id = Bundle.main.bundleIdentifier, id.hasPrefix("local.update-probe.") else {
+            fatalError("Only a disposable test bundle is allowed")
+        }
+        let store = UserDefaults.standard
+        let profiles = ProfileLibrary(root: store)
+        if CommandLine.arguments.dropFirst().first == "seed" {
+            precondition(profiles.shouldOfferGuide)
+            profiles.save("Upgrade fixture", renaming: true)
+            profiles.model.mode = .local
+            profiles.model.localPort = "1099"
+            profiles.model.ssh.sshProfile = "test-host"
+            profiles.model.fallbackOrder = [.key]
+            profiles.model.bypassHostsText = "*.fixture.example"
+            precondition(store.synchronize())
+            return
+        }
+        precondition(profiles.selectedTitle == "Upgrade fixture")
+        precondition(profiles.model.mode == .local && profiles.model.localPort == "1099")
+        precondition(profiles.model.fallbackOrder == [.key] && profiles.model.bypassHostsText == "*.fixture.example")
+        if CommandLine.arguments.dropFirst().first == "verify-rollback" {
+            store.removePersistentDomain(forName: id)
+            return
+        }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let home = Bundle.main.bundleURL.deletingLastPathComponent()
@@ -20,9 +43,9 @@ enum UpdateProbe {
             app.terminate(nil)
         }
         let driver = ReleaseCheck()
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        let updated = Bundle.main.object(forInfoDictionaryKey: "UpdateProbeTarget") as? Bool == true
         Task { @MainActor in
-            if build == "2" {
+            if updated {
                 finish("restarted \(getpid())")
                 return
             }

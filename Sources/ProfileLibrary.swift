@@ -28,6 +28,9 @@ final class ProfileLibrary {
     private(set) var results: [UUID: Result] = [:]
     var entries: [Entry] { catalog.entries }
     var selectedID: UUID { catalog.selected }
+    var selectedTitle: String {
+        entries.first { $0.id == selectedID }?.title ?? tr("Основной", "Default")
+    }
     var editable: Bool { !unavailable && checking == nil && model.canChangeProfile }
 
     init(root: UserDefaults = .standard, factory: ((UUID?) -> LauncherModel?)? = nil) {
@@ -119,6 +122,12 @@ final class ProfileLibrary {
             catalog.entries.append(item)
             activate(next, id: item.id)
         }
+    }
+
+    func shift(_ id: UUID, by step: Int) {
+        guard step == 1 || step == -1, let index = entries.firstIndex(where: { $0.id == id }),
+              entries.indices.contains(index + step) else { return }
+        move(IndexSet(integer: index), to: step == 1 ? index + 2 : index - 1)
     }
 
     func move(_ indices: IndexSet, to offset: Int) {

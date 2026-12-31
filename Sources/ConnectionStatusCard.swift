@@ -43,7 +43,7 @@ struct ConnectionStatusCard: View {
                     .accessibilityIdentifier("connection-phase")
             }
             if let error = model.connectionError {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
+                Label(compact ? tr("Подробности ошибки в окне лаунчера.", "Open the launcher for error details.") : error, systemImage: "exclamationmark.triangle.fill")
                     .lineLimit(compact ? 2 : nil)
                     .font(.callout.weight(.medium))
                     .foregroundStyle(.red)
@@ -101,9 +101,9 @@ struct ConnectionStatusCard: View {
         case .password, .key: tr("SSH-прокси", "SSH proxy")
         case .local, .shadowsocks, .hysteria: mode.title
         }
-        return Text(title)
+        return Text(compact ? model.menuRoute : title)
             .font(compact ? .headline : .title3.weight(.semibold))
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize(horizontal: !compact, vertical: true)
             .accessibilityIdentifier("connection-route")
     }
 

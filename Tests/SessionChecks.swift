@@ -242,6 +242,8 @@ enum SessionChecks {
             return model.activeMode == .key && !model.clientPaused && model.reconnectProgress == nil
         }
         precondition(attempted == [.local, .password, .key])
+        precondition(model.menuRoute == "Резерв 2 · SSH")
+        precondition(!model.menuRoute.contains("loopback-test") && !model.menuRoute.contains("fixture"))
         precondition(model.proxyPort != port && model.launchedHere && ProxyTransport.acceptsLocalSOCKS(port: listener))
         let first = checked.withLock { $0 }
         precondition(first.count == 9 && first.dropLast().allSatisfy { $0 == port } && notifications.isEmpty)
@@ -256,12 +258,14 @@ enum SessionChecks {
         await model.checkPrimary()
         await model.checkPrimary(switchNow: true)
         precondition(!model.usingFallback && model.proxyPort == port && model.activeMode == .local)
+        precondition(model.menuRoute == "Основной · SOCKS5")
         precondition(ProxyTransport.acceptsLocalSOCKS(port: listener) && !ProxyTransport.acceptsLocalSOCKS(port: fallbackPort!))
         fail.withLock { $0.primary = true; $0.backup = true }
         await model.monitorProxy(now: now + .seconds(60))
         await model.monitorProxy(now: now + .seconds(80))
         try await eventually("Исчерпание обоих маршрутов не завершило попытки") { notifications.count == 1 && model.reconnectProgress == nil }
         precondition(model.clientPaused && model.proxyPort == nil && !ProxyTransport.acceptsLocalSOCKS(port: listener))
+        precondition(model.menuRoute == "Нет активного маршрута")
         precondition([LauncherModel.Mode.key, .local, .password].allSatisfy { notifications[0].contains($0.title) })
         model.closeClient(forcePaused: true)
         try await eventually("Не завершилась тестовая сессия резерва") { model.refreshStatus(); return !model.keepsLauncherOpen }

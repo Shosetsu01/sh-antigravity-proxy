@@ -17,6 +17,7 @@ struct ProfileControls: View {
                 }
                 .accessibilityIdentifier("profile-picker")
                 .lineLimit(1)
+                .help(profiles.selectedTitle)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     name = ""
@@ -28,7 +29,7 @@ struct ProfileControls: View {
                 .accessibilityLabel(tr("Новый профиль", "New profile"))
                 .accessibilityIdentifier("profile-add")
                 Button {
-                    name = profiles.entries.first { $0.id == profiles.selectedID }?.title ?? ""
+                    name = profiles.selectedTitle
                     renaming = true
                     editing = true
                 } label: { Image(systemName: "pencil").frame(width: 26, height: 26).contentShape(Rectangle()) }
@@ -52,8 +53,8 @@ struct ProfileControls: View {
                         List {
                             ForEach(profiles.entries) { item in
                                 HStack {
-                                    Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
-                                    Text(item.title).lineLimit(1)
+                                    Image(systemName: "line.3.horizontal").foregroundStyle(.secondary).accessibilityHidden(true)
+                                    Text(item.title).lineLimit(1).help(item.title)
                                     Spacer()
                                     if profiles.checking == item {
                                         ProgressView().controlSize(.small)
@@ -66,6 +67,17 @@ struct ProfileControls: View {
                                         }
                                     }
                                 }
+                                .contextMenu {
+                                    if let position = profiles.entries.firstIndex(of: item) {
+                                        Button(tr("Выше", "Move up")) { profiles.shift(item.id, by: -1) }
+                                            .disabled(position == 0)
+                                        Button(tr("Ниже", "Move down")) { profiles.shift(item.id, by: 1) }
+                                            .disabled(position == profiles.entries.count - 1)
+                                    }
+                                }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityAction(named: Text(tr("Выше", "Move up"))) { profiles.shift(item.id, by: -1) }
+                                .accessibilityAction(named: Text(tr("Ниже", "Move down"))) { profiles.shift(item.id, by: 1) }
                             }.onMove { profiles.move($0, to: $1) }
                         }
                         .listStyle(.plain)

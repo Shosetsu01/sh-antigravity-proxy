@@ -6,7 +6,7 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 2.0.1 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.1/Antigravity-Proxy-2.0.1.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 2.0.2 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.2/Antigravity-Proxy-2.0.2.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 Installation
 ------------
@@ -22,17 +22,19 @@ Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update 
 <details>
 <summary>Verify the download (optional)</summary>
 
-Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.1/Antigravity-Proxy-2.0.1.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.2/Antigravity-Proxy-2.0.2.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-2.0.1.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-2.0.2.dmg.sha256
 ```
 
 An `OK` result confirms the download matches the published checksum. If verification fails, do not open the DMG.
 
 </details>
 
-## Menu in 2.0.1
+## Menu and settings in 2.0.2
+
+Find the running version in the window title, menu and Updates section. The menu groups the profile and route in one card. Advanced now has right-aligned switches and separate expandable sections for Transfer settings and Verification and cleanup.
 
 Click the duck in the menu bar. The panel shows the selected profile and the actual route, for example “Fallback 2 · SSH”. Before connecting and after an interruption it shows “No active route”. Open the launcher for error details. The menu does not add your VPS address or login. Rename profiles that contain personal information before sharing your screen.
 

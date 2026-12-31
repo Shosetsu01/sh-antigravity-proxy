@@ -88,9 +88,13 @@ python3 -c 'with open("feed/test.dmg", "r+b") as image:
     image.write(bytes([first ^ 1]))'
 attempt reject 4005
 cp original.dmg feed/test.dmg
-for version in 1.15.0 2.0.0-dev 2.0.0; do
+for version in 1.15.0 2.0.0-dev 2.0.0 2.0.1; do
     if [[ $version != 1.15.0 ]]; then
-        if [[ $version == 2.0.0 ]]; then sourceBuild=24; else sourceBuild=23; fi
+        case "$version" in
+            2.0.1) sourceBuild=25 ;;
+            2.0.0) sourceBuild=24 ;;
+            *) sourceBuild=23 ;;
+        esac
         plutil -replace CFBundleVersion -string "$sourceBuild" "$info"
         plutil -replace CFBundleShortVersionString -string "$version" "$info"
         codesign --force --sign - "$app"

@@ -3,6 +3,7 @@ import Foundation
 @MainActor
 enum DiagnosticsChecks {
     static func run() {
+        checkDetails()
         let data = SessionDiagnostics()
         for _ in 0..<120 { data.record(.lost) }
         precondition(data.events.count == 100)
@@ -35,5 +36,42 @@ enum DiagnosticsChecks {
         data.clear()
         precondition(data.events.isEmpty)
         print("Bounded event history, rate sampling and recoveries OK")
+    }
+
+    private static func checkDetails() {
+        let cases: [(Int32, String, DiagnosticIssue?, String)] = [
+            (56, "403 000", .connect, "SOCKS5"),
+            (35, "200 000", .tls, "HTTP CONNECT"),
+            (60, "200 000", .tls, "HTTP CONNECT"),
+            (28, "200 000", .endpoint, "HTTP CONNECT"),
+            (0, "200 503", .endpoint, "TLS"),
+            (0, "200 204", nil, "HTTPS · 204")
+        ]
+        for (code, response, issue, last) in cases {
+            var result = DiagnosticResult(socks: .passed)
+            result.recordHTTP(exit: code, response: response)
+            precondition(result.issue == issue && result.lastPassed == last)
+        }
+        let rules = ProxyTransport.parseBypassHosts("*.office.example,git.example")
+        precondition(DomainDecision.evaluate("GIT.example.", rules: rules) == .direct("git.example"))
+        for name in ["office.example", "a.b.office.example"] {
+            precondition(DomainDecision.evaluate(name, rules: rules) == .direct("*.office.example"))
+        }
+        precondition(DomainDecision.evaluate("otheroffice.example", rules: rules) == .proxy)
+        precondition(DomainDecision.evaluate("git.example", rules: []) == .proxy)
+        precondition(DomainDecision.evaluate("git.example", rules: nil) == .invalidRules)
+        precondition(DomainDecision.evaluate("https://secret@example.org", rules: rules) == .invalid)
+        for host in ["localhost", "a.localhost", "127.0.0.9", "::1"] {
+            precondition(DomainDecision.evaluate(host, rules: []) == .loopback)
+        }
+        let good = DiagnosticResult(connect: .passed, tls: .passed, https: .passed, websocket: .passed)
+        precondition(VoiceCheck.microphone(.denied) == tr("Запрещён", "Denied"))
+        precondition(VoiceCheck.network(good).contains("WSS"))
+        precondition(VoiceCheck.network(.failure(.offline, ssh: false)) == CheckOutcome.failed.title)
+        precondition(DiagnosticResult.failure(.ssh, ssh: true).authentication == .failed)
+        precondition(DiagnosticResult.failure(.socks, ssh: false).socks == .failed)
+        precondition(DiagnosticIssue.forProbe(exit: 97) == .socks)
+        precondition(DiagnosticIssue.forProbe(exit: 60) == .tls)
+        print("Diagnostic stages, denied microphone with working network and local domain rules OK")
     }
 }

@@ -17,12 +17,14 @@ struct DiagnosticResult: Equatable {
     var authentication: CheckOutcome = .skipped
     var socks: CheckOutcome = .skipped
     var connect: CheckOutcome = .skipped
+    var issue: DiagnosticIssue?
+    var tls: CheckOutcome = .skipped
     var https: CheckOutcome = .skipped
     var websocket: CheckOutcome = .skipped
 
     var rows: [(String, CheckOutcome)] {
         [(tr("Транспорт", "Transport"), transport), (tr("Вход SSH", "SSH login"), authentication),
-         ("SOCKS5", socks), ("HTTP CONNECT", connect), ("HTTPS", https), ("WebSocket", websocket)]
+         ("SOCKS5", socks), ("HTTP CONNECT", connect), ("TLS", tls), ("HTTPS · 204", https), ("WebSocket", websocket)]
     }
 }
 
@@ -32,24 +34,31 @@ enum DiagnosticProbe {
                     ssh: Bool) async -> DiagnosticResult {
         var result = DiagnosticResult()
         guard !Task.isCancelled else { return result }
-        let socks = transportAlive && ProxyTransport.acceptsLocalSOCKS(port: port)
-        result.transport = transportAlive && (ssh || socks) ? .passed : .failed
-        result.authentication = ssh && transportAlive ? .passed : .skipped
-        result.socks = transportAlive ? (socks ? .passed : .failed) : .skipped
-        guard socks, !Task.isCancelled, ProxyTransport.validProbeHost(host), !local(host) else { return result }
-        result.https = ProxyTransport.proxyCheckFailure(port: port, host: host) == nil ? .passed : .failed
+        guard transportAlive else {
+            result.transport = .failed
+            if ssh { result.authentication = .failed }
+            result.issue = ssh ? .ssh : .transport
+            return result
+        }
+        let socks = ProxyTransport.acceptsLocalSOCKS(port: port)
+        result.transport = .passed
+        result.authentication = ssh ? .passed : .skipped
+        result.socks = socks ? .passed : .failed
+        guard socks else { result.issue = .socks; return result }
         guard !Task.isCancelled else { return result }
+        guard validSocketHost(host) else { result.issue = .endpoint; return result }
         do {
             let router = try await RoutingProxy.start(upstreamPort: port, bypassHosts: [])
             defer { router.stop() }
             let response = request(port: router.port, host: host, key: nil)
-            result.connect = response == "200" ? .passed : .failed
+            result.recordHTTP(exit: response?.exit ?? -1, response: response?.text ?? "")
             if let socketHost, validSocketHost(socketHost), !Task.isCancelled {
                 let key = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) }).base64EncodedString()
-                let headers = request(port: router.port, host: socketHost, key: key) ?? ""
+                let headers = request(port: router.port, host: socketHost, key: key)?.text ?? ""
                 result.websocket = validUpgrade(headers, key: key) ? .passed : .failed
+                if result.websocket == .failed && result.issue == nil { result.issue = .websocket }
             }
-        } catch { result.connect = .failed }
+        } catch { result.connect = .failed; result.issue = .connect }
         return result
     }
 
@@ -84,7 +93,7 @@ enum DiagnosticProbe {
         return headers["sec-websocket-accept"] == Data(Insecure.SHA1.hash(data: token)).base64EncodedString()
     }
 
-    private static func request(port: UInt16, host: String, key: String?) -> String? {
+    private static func request(port: UInt16, host: String, key: String?) -> (exit: Int32, text: String)? {
         let task = Process()
         let output = Pipe()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
@@ -97,7 +106,7 @@ enum DiagnosticProbe {
                           "--suppress-connect-headers", "--dump-header", "-", "--write-out", "%{http_connect}",
                           "https://\(host)/"]
         } else {
-            arguments += ["--head", "--write-out", "%{http_connect}", "https://\(host)/generate_204"]
+            arguments += ["--head", "--write-out", "%{http_connect} %{http_code}", "https://\(host)/generate_204"]
         }
         task.arguments = arguments
         task.environment = [:]
@@ -110,7 +119,7 @@ enum DiagnosticProbe {
             task.waitUntilExit()
             guard task.terminationReason == .exit else { return nil }
             // A successful HTTP upgrade can remain open until curl's deadline.
-            return String(decoding: data, as: UTF8.self)
+            return (task.terminationStatus, String(decoding: data, as: UTF8.self))
         } catch { return nil }
     }
 }

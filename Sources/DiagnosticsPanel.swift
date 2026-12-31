@@ -28,14 +28,21 @@ struct DiagnosticsPanel: View {
                 .font(.caption).foregroundStyle(validHost ? Color.secondary : .red)
             HStack {
                 Button(tr("Проверить подключение", "Test connection")) { Task { await model.runDiagnostics() } }
-                    .disabled(data.running || model.proxyPort == nil || model.isBusy || !validHost)
+                    .disabled(data.running || model.proxyPort == nil || !model.networkAvailable || model.isBusy || !validHost)
                     .accessibilityIdentifier("diagnose-route")
                 if data.running { ProgressView().controlSize(.small) }
             }
-            if model.proxyPort == nil {
+            if !model.networkAvailable {
+                Text(DiagnosticIssue.offline.advice)
+            } else if model.proxyPort == nil && data.result == nil {
                 Text(tr("Сначала подключи прокси.", "Connect the proxy first.")).foregroundStyle(.secondary)
             }
-            if let result = data.result {
+            if model.networkAvailable, let result = data.result {
+                if let issue = result.issue {
+                    Text(issue.advice).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    Text(tr("Последний успешный этап", "Last successful step") + " · " + (result.lastPassed ?? "—"))
+                        .font(.caption)
+                }
                 ForEach(result.rows, id: \.0) { name, outcome in
                     LabeledContent(name) {
                         Text(outcome.title)

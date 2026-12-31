@@ -141,6 +141,8 @@ final class LauncherModel {
 
     func runDiagnostics() async {
         guard let port = proxyPort, let mode = activeMode, !diagnostics.running, !isBusy else { return }
+        guard networkAvailable else { diagnostics.result = DiagnosticResult(issue: .offline); return }
+        let losses = networkLossCount
         let generation = connectionGeneration
         let host = probeHost
         let socket = diagnostics.socketHost.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -156,7 +158,7 @@ final class LauncherModel {
         }
         diagnosticTask = task
         let result = await task.value
-        guard generation == connectionGeneration, proxyPort == port else { return }
+        guard generation == connectionGeneration, proxyPort == port, losses == networkLossCount else { return }
         diagnostics.result = result
         diagnostics.record(.checked)
     }
@@ -252,7 +254,7 @@ final class LauncherModel {
     @ObservationIgnored private var monitoring: Task<Void, Never>?
     @ObservationIgnored private var reconnectTask: Task<Void, Never>?
     @ObservationIgnored private var sessionPassword = ""
-    @ObservationIgnored private let healthFailure: @Sendable (UInt16, String) -> String?
+    @ObservationIgnored private let healthFailure: @Sendable (UInt16, String) -> ProxyTransport.ProbeFailure?
     @ObservationIgnored private let retryDelay: @Sendable (Int) -> Duration
     @ObservationIgnored private let attention: ((String) -> Void)?
     @ObservationIgnored private let sshConfiguration: URL?
@@ -272,9 +274,9 @@ final class LauncherModel {
         self.verifyProfile = verifyProfile
         managedEndpoints = defaults.dictionary(forKey: "managedEndpoints") as? [String: String] ?? [:]
         if let healthCheck {
-            self.healthFailure = { port, _ in healthCheck(port) ? nil : tr("Проверка соединения через прокси не прошла.", "The proxy connection check failed.") }
+            self.healthFailure = { port, _ in healthCheck(port) ? nil : ProxyTransport.ProbeFailure(issue: .endpoint, message: tr("Проверка соединения через прокси не прошла.", "The proxy connection check failed.")) }
         } else {
-            self.healthFailure = ProxyTransport.proxyCheckFailure
+            self.healthFailure = ProxyTransport.probeFailure
         }
         self.retryDelay = retryDelay
         self.attention = attention
@@ -388,7 +390,7 @@ final class LauncherModel {
         defer { stopOwnedProxy() }
         let generation = connectionGeneration
         let port = try await connectEmbedded(profile)
-        if let failure = await checkRoute(port) { throw LauncherError.message(embeddedProxy?.failure ?? failure) }
+        if let failure = await checkRoute(port) { throw LauncherError.message(embeddedProxy?.failure ?? failure.message) }
         try confirmAttempt(generation: generation)
     }
 
@@ -765,6 +767,7 @@ final class LauncherModel {
         if !automatic { connectionError = nil }
         defer { connectionPhase = nil; isBusy = false }
 
+        var issue: DiagnosticIssue? = target.isSSH ? .ssh : (target == .local ? .socks : .transport)
         do {
             let port: UInt16
             var vps: (server: VPSProfile, password: String)?
@@ -793,9 +796,10 @@ final class LauncherModel {
             let generation = connectionGeneration
             connectionPhase = tr("Проверяю маршрут через прокси…", "Checking the proxy route…")
             let routeFailure = await checkRoute(port)
+            issue = routeFailure?.issue
             try confirmAttempt(generation: generation)
             if let routeFailure {
-                throw sshTraffic?.failure ?? SSHFailure(message: embeddedProxy?.failure ?? routeFailure, requiresUser: false)
+                throw sshTraffic?.failure ?? SSHFailure(message: embeddedProxy?.failure ?? routeFailure.message, requiresUser: false)
             }
             refreshStatus()
             try confirmAttempt(generation: generation)
@@ -861,6 +865,9 @@ final class LauncherModel {
             }
         } catch {
             stopOwnedProxy()
+            if let issue, !Task.isCancelled {
+                diagnostics.result = .failure(networkAvailable ? issue : .offline, ssh: target.isSSH)
+            }
             throw error
         }
     }
@@ -919,7 +926,7 @@ final class LauncherModel {
         defer { isBusy = false; isStartingClient = false }
 
         do {
-            if let failure = await checkRoute(port) { throw LauncherError.message(failure) }
+            if let failure = await checkRoute(port) { throw LauncherError.message(failure.message) }
             refreshStatus()
             guard !appRunning else {
                 throw LauncherError.message(tr("Закрой уже открытый Antigravity перед новым запуском.", "Quit the running instance of Antigravity before launching it again."))
@@ -995,7 +1002,10 @@ final class LauncherModel {
     func networkDidChange(available: Bool) {
         primaryReady = false
         if networkAvailable && !available { networkLossCount += 1 }
-        if networkAvailable != available { diagnostics.record(available ? .networkUp : .networkDown) }
+        if networkAvailable != available {
+            diagnostics.result = nil
+            diagnostics.record(available ? .networkUp : .networkDown)
+        }
         networkAvailable = available
         if available && startupPending { Task { [weak self] in await self?.connectWhenReady() } }
         scheduleWakeCheck()
@@ -1016,13 +1026,15 @@ final class LauncherModel {
         let failure = await checkRoute(port)
         guard generation == connectionGeneration, proxyPort == port else { return }
         if let failure, previousHealthFailure {
-            connectionLost(sshTraffic?.failure?.message ?? embeddedProxy?.failure ?? failure)
+            let sshError = sshTraffic?.failure
+            connectionLost(sshError?.message ?? embeddedProxy?.failure ?? failure.message,
+                           issue: sshError != nil ? .ssh : failure.issue)
         } else {
             previousHealthFailure = failure != nil
         }
     }
 
-    private func connectionLost(_ reason: String) {
+    private func connectionLost(_ reason: String, issue: DiagnosticIssue = .transport) {
         guard proxyPort != nil else { return }
         diagnostics.record(.lost)
         let lostAt = ContinuousClock.now
@@ -1037,7 +1049,9 @@ final class LauncherModel {
             }
         }
         let password = sessionPassword
+        let ssh = activeMode?.isSSH == true
         stopOwnedProxy(at: lostAt)
+        diagnostics.result = .failure(networkAvailable ? issue : .offline, ssh: ssh)
         interruption = detail
         connectionError = nil
         notice = ""
@@ -1257,7 +1271,7 @@ final class LauncherModel {
         }
     }
 
-    private func checkRoute(_ port: UInt16) async -> String? {
+    private func checkRoute(_ port: UInt16) async -> ProxyTransport.ProbeFailure? {
         let check = healthFailure
         let host = probeHost
         let generation = connectionGeneration
@@ -1266,7 +1280,7 @@ final class LauncherModel {
         if connectionGeneration == generation {
             let elapsed = start.duration(to: .now).components
             diagnostics.latencyMS = result == nil ? Int(elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000) : nil
-            lastProbe = result ?? "HTTPS · 204"
+            lastProbe = result?.message ?? "HTTPS · 204"
         }
         return result
     }
@@ -1352,7 +1366,7 @@ extension LauncherModel {
             Task { @MainActor in
                 await Self.waitForSSHDiagnostics(meter)
                 guard let self, self.sshProcess?.process === ssh, self.proxyPort != nil else { return }
-                self.connectionLost(self.sshFailure(ssh).message)
+                self.connectionLost(self.sshFailure(ssh).message, issue: .ssh)
             }
         }
         slot.ssh = transport

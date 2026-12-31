@@ -88,9 +88,10 @@ python3 -c 'with open("feed/test.dmg", "r+b") as image:
     image.write(bytes([first ^ 1]))'
 attempt reject 4005
 cp original.dmg feed/test.dmg
-for version in 1.15.0 2.0.0-dev 2.0.0 2.0.1; do
+for version in 1.15.0 2.0.0-dev 2.0.0 2.0.1 2.0.2; do
     if [[ $version != 1.15.0 ]]; then
         case "$version" in
+            2.0.2) sourceBuild=26 ;;
             2.0.1) sourceBuild=25 ;;
             2.0.0) sourceBuild=24 ;;
             *) sourceBuild=23 ;;

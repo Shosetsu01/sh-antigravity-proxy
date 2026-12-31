@@ -6,7 +6,7 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 2.0.2 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.2/Antigravity-Proxy-2.0.2.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 2.1.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.1.0/Antigravity-Proxy-2.1.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 Installation
 ------------
@@ -22,10 +22,10 @@ Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update 
 <details>
 <summary>Verify the download (optional)</summary>
 
-Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.2/Antigravity-Proxy-2.0.2.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.1.0/Antigravity-Proxy-2.1.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-2.0.2.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-2.1.0.dmg.sha256
 ```
 
 An `OK` result confirms the download matches the published checksum. If verification fails, do not open the DMG.
@@ -150,6 +150,12 @@ The top of the window shows uploaded and downloaded data in decimal MB (1 MB = 1
 Quitting the editor preserves the current totals. On disconnect or interruption, counters freeze until the next successful connection resets them. Statistics live in memory. In narrow windows, counters wrap onto two rows and the form scrolls while controls stay at the bottom.
 
 ## Diagnostics
+
+If the check fails, look for the last successful step and a suggested action. The launcher distinguishes network availability, SSH, SOCKS5, CONNECT, TLS and the expected HTTP 204 response. Ambiguous failures show which response could not be confirmed.
+
+Open **Voice and microphone** to compare the launcher’s permission with the last network check. The launcher cannot read the editor’s permission. The check neither requests access nor records audio. WSS is tested only with a host you provide.
+
+In **Domain routing**, enter a domain or IP without a port. The launcher previews the matching rule for the next launch without DNS or network requests. For example, `*.office.example` includes both `office.example` and `a.office.example`. Third-party commands can interpret exclusions differently. The report excludes the entered address and microphone permission.
 
 Open **Diagnostics** and click **Test connection** with a proxy connected. The launcher checks the transport, SOCKS5 handshake, HTTP CONNECT and HTTPS. It uses the existing SSH session to confirm login without requesting credentials again. CONNECT can succeed even if TLS or the HTTPS response fails.
 

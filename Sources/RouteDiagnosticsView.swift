@@ -7,6 +7,10 @@ struct RouteDiagnosticsView: View {
         VStack(alignment: .leading, spacing: 8) {
             DiagnosticsPanel(model: model, data: model.diagnostics)
             Divider()
+            VoiceCheck(result: model.diagnostics.result)
+            Divider()
+            DomainInspector(rules: model.bypassHosts)
+            Divider()
             LabeledContent(tr("Через прокси", "Via proxy"), value: String(model.routeStats.proxied))
             LabeledContent(tr("По исключениям", "Bypassed"), value: String(model.routeStats.direct))
             LabeledContent(tr("Отклонено по лимиту", "Over limit"), value: String(model.routeStats.limited))

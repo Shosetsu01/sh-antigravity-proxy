@@ -201,7 +201,16 @@ enum ProxyTransport {
     }
 
     static func proxyCheckFailure(port: UInt16, host: String = healthHost) -> String? {
-        guard validProbeHost(host) else { return tr("Проверь домен для проверки маршрута в дополнительных настройках.", "Check the probe domain in Advanced settings.") }
+        probeFailure(port: port, host: host)?.message
+    }
+
+    struct ProbeFailure: Sendable {
+        let issue: DiagnosticIssue
+        let message: String
+    }
+
+    static func probeFailure(port: UInt16, host: String) -> ProbeFailure? {
+        guard validProbeHost(host) else { return ProbeFailure(issue: .endpoint, message: tr("Проверь домен для проверки маршрута в дополнительных настройках.", "Check the probe domain in Advanced settings.")) }
         let output = Pipe()
         let probe = Process()
         probe.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
@@ -216,11 +225,13 @@ enum ProxyTransport {
         do {
             try probe.run()
             probe.waitUntilExit()
-            guard probe.terminationReason == .exit else { return tr("Система прервала HTTPS-проверку прокси.", "The system interrupted the HTTPS proxy check.") }
+            guard probe.terminationReason == .exit else { return ProbeFailure(issue: .endpoint, message: tr("Система прервала HTTPS-проверку прокси.", "The system interrupted the HTTPS proxy check.")) }
             let status = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            return healthResponseFailure(exitCode: probe.terminationStatus, status: status)
+            guard let message = healthResponseFailure(exitCode: probe.terminationStatus, status: status) else { return nil }
+            let issue = DiagnosticIssue.forProbe(exit: probe.terminationStatus)
+            return ProbeFailure(issue: issue, message: message)
         } catch {
-            return tr("Не удалось запустить curl для проверки прокси.", "Could not start curl to check the proxy.")
+            return ProbeFailure(issue: .endpoint, message: tr("Не удалось запустить curl для проверки прокси.", "Could not start curl to check the proxy."))
         }
     }
 
@@ -229,14 +240,14 @@ enum ProxyTransport {
         let reason = switch exitCode {
         case 5, 6: tr("Не удалось определить адрес через DNS", "DNS lookup failed")
         case 7: tr("Не удалось подключиться к локальному SOCKS5", "Could not connect to local SOCKS5")
-        case 16, 92: tr("Ошибка HTTP/2 при проверке связи с Google", "HTTP/2 error while checking connectivity to Google")
-        case 28: tr("Истекло время проверки связи с Google через прокси", "The connection to Google through the proxy timed out")
-        case 35: tr("Не удалось установить TLS-соединение с Google", "Could not establish a TLS connection to Google")
-        case 51, 60, 77, 83, 90, 91: tr("Не удалось проверить TLS-сертификат контрольного адреса Google", "Could not verify the Google probe host’s TLS certificate")
-        case 52: tr("Через прокси пришёл пустой ответ от Google", "Google returned an empty response through the proxy")
-        case 55, 56: tr("Соединение прервалось при обмене данными с Google через прокси", "The connection dropped while exchanging data with Google through the proxy")
-        case 97: tr("Ошибка SOCKS5 при подключении к контрольному адресу Google", "SOCKS5 error connecting to the Google probe host")
-        default: tr("Не удалось проверить связь с Google через прокси", "Could not reach Google through the proxy")
+        case 16, 92: tr("Ошибка HTTP/2 при проверке связи с контрольным доменом", "HTTP/2 error while checking connectivity to the probe host")
+        case 28: tr("Истекло время проверки связи с контрольным доменом через прокси", "The connection to the probe host through the proxy timed out")
+        case 35: tr("Не удалось установить TLS-соединение с контрольным доменом", "Could not establish a TLS connection to the probe host")
+        case 51, 60, 77, 83, 90, 91: tr("Не удалось проверить TLS-сертификат контрольного домена", "Could not verify the probe host’s TLS certificate")
+        case 52: tr("Через прокси пришёл пустой ответ от контрольного домена", "The probe host returned an empty response through the proxy")
+        case 55, 56: tr("Соединение прервалось при обмене данными с контрольным доменом через прокси", "The connection dropped while exchanging data with the probe host through the proxy")
+        case 97: tr("Ошибка SOCKS5 при подключении к контрольному адресу", "SOCKS5 error connecting to the probe host")
+        default: tr("Не удалось проверить связь с контрольным доменом через прокси", "Could not reach the probe host through the proxy")
         }
         return "\(reason) (curl \(exitCode))."
     }

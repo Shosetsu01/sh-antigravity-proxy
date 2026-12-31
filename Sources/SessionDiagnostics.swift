@@ -46,7 +46,10 @@ final class SessionDiagnostics {
     var report: String {
         var lines = ["SH Antigravity Proxy", tr("Восстановлений", "Recoveries") + " · \(recoveries)"]
         if let latencyMS { lines.append("HTTPS · \(latencyMS) ms") }
-        if let result { lines += result.rows.map { $0.0 + " · " + $0.1.title } }
+        if let result {
+            lines += result.rows.map { $0.0 + " · " + $0.1.title }
+            if let issue = result.issue { lines.append(issue.advice) }
+        }
         if !events.isEmpty {
             lines.append(tr("События", "Events"))
             lines += events.map { $0.date.formatted(date: .omitted, time: .standard) + "  " + $0.kind.title }
@@ -70,6 +73,7 @@ final class SessionDiagnostics {
     func clear() { events.removeAll() }
 
     func begin(_ totals: ConnectionStatistics, restored: Bool) {
+        result = nil
         samples.removeAll()
         baseline = (totals.startedAt, totals.sentBytes, totals.receivedBytes)
         if restored { recoveries += 1 }

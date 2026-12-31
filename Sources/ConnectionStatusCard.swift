@@ -4,14 +4,21 @@ import SwiftUI
 struct ConnectionStatusCard: View {
     let model: LauncherModel
     var compact = false
-    private static let icon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
+    private var routeColor: Color {
+        if model.interruption != nil || model.connectionError != nil { return .orange }
+        return model.proxyPort == nil ? .indigo : .teal
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Image(nsImage: Self.icon)
-                    .resizable()
-                    .frame(width: 36, height: 36)
+                Image(systemName: model.menuSymbol)
+                    .font(.system(size: compact ? 17 : 21, weight: .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: compact ? 34 : 42, height: compact ? 34 : 42)
+                    .background(LinearGradient(colors: [routeColor, Color.blue],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     ViewThatFits(in: .horizontal) {
@@ -90,8 +97,7 @@ struct ConnectionStatusCard: View {
                 .padding(12)
             }
         }
-        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary) }
+        .modifier(LauncherSurface(featured: true))
     }
 
     private var routeTitle: some View {
@@ -101,7 +107,7 @@ struct ConnectionStatusCard: View {
         case .local, .shadowsocks, .hysteria: mode.title
         }
         return Text(title)
-            .font(.headline)
+            .font(compact ? .headline : .title3.weight(.semibold))
             .fixedSize(horizontal: true, vertical: false)
             .accessibilityIdentifier("connection-route")
     }

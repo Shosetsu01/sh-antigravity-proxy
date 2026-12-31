@@ -9,28 +9,38 @@ struct ProfileControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 8) {
                 Picker(tr("Профиль", "Profile"), selection: Binding(
                     get: { profiles.selectedID }, set: { profiles.select($0) }
                 )) {
                     ForEach(profiles.entries) { Text($0.title).tag($0.id) }
                 }
                 .accessibilityIdentifier("profile-picker")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     name = ""
                     renaming = false
                     editing = true
-                } label: { Image(systemName: "plus") }
+                } label: { Image(systemName: "plus").frame(width: 26, height: 26).contentShape(Rectangle()) }
+                .buttonStyle(.borderless)
                 .help(tr("Новый профиль", "New profile"))
+                .accessibilityLabel(tr("Новый профиль", "New profile"))
                 .accessibilityIdentifier("profile-add")
                 Button {
                     name = profiles.entries.first { $0.id == profiles.selectedID }?.title ?? ""
                     renaming = true
                     editing = true
-                } label: { Image(systemName: "pencil") }
+                } label: { Image(systemName: "pencil").frame(width: 26, height: 26).contentShape(Rectangle()) }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("profile-rename")
                 .help(tr("Переименовать", "Rename"))
+                .accessibilityLabel(tr("Переименовать", "Rename"))
             }
             .disabled(!profiles.editable)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .modifier(ProfileBarStyle())
             if profiles.unavailable {
                 Text(tr("Список профилей повреждён. Автозапуск отключён. Исходные данные сохранены.", "Profile list unavailable. Automatic startup disabled. Original data preserved."))
                     .foregroundStyle(.orange)

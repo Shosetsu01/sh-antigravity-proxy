@@ -56,10 +56,17 @@ enum LauncherLayoutChecks {
             let profiles = ProfileLibrary(root: defaults)
             try withWindow(content: ProfileControls(profiles: profiles).padding(12), size: narrow) { window, host in
                 let viewport = window.contentRect(forFrameRect: window.frame)
-                for id in ["profile-picker", "profile-add"] {
+                for id in ["profile-picker", "profile-add", "profile-rename"] {
                     let control = try frame(of: id, in: host)
                     precondition(viewport.contains(control))
                 }
+            }
+            let dark = LauncherView(model: profiles.model, updates: updater, profiles: profiles)
+                .environment(\.colorScheme, .dark)
+            profiles.dismissGuide()
+            try withWindow(content: dark, size: CGSize(width: 340, height: 300)) { window, host in
+                let rect = try frame(of: "connect-proxy", in: host)
+                precondition(window.contentRect(forFrameRect: window.frame).contains(rect))
             }
             let quick = LauncherModel(defaults: defaults, appURL: Bundle.main.bundleURL)
             quick.refreshStatus()

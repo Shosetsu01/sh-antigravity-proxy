@@ -68,7 +68,7 @@ struct GuideActions: View {
                         .disabled(stage == .details && !model.canConnect(password: model.ssh.password))
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .modifier(ActionStyle())
             .accessibilityIdentifier("guide-next")
         }
     }

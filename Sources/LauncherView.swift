@@ -64,7 +64,7 @@ struct LauncherView: View {
                         Button(tr("Обновить", "Update")) {
                             updates.install { [weak model = model] in model?.updateBlocked ?? true }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .modifier(ActionStyle())
                         .disabled(model.updateBlocked)
                     }
                     if model.updateBlocked {
@@ -91,6 +91,7 @@ struct LauncherView: View {
         .frame(minWidth: 340, minHeight: 300)
         .disclosureGroupStyle(FullRowDisclosure())
         .background(FieldFocusDismissal())
+        .background { LauncherBackdrop() }
         .disabled(updates.installing)
         .task { if checkAtLaunch && Bundle.main.bundleURL.pathExtension == "app" { updates.checkAtStartup() } }
         .onAppear {
@@ -131,7 +132,7 @@ struct LauncherView: View {
     }
 
     private var settings: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             ConnectionStatusCard(model: model).id("status")
             if let profiles { ProfileControls(profiles: profiles) }
 
@@ -174,6 +175,7 @@ struct LauncherView: View {
             .disabled(model.keepsLauncherOpen)
             Divider()
             fields(for: model.mode)
+                .controlSize(.large)
             if model.mode.isSSH {
                 Divider()
                 sshReserveSetup.id("reserve-setup")
@@ -327,36 +329,38 @@ struct LauncherView: View {
 
     private func connectionMenu(_ title: String, selection: LauncherModel.Mode?, options: [LauncherModel.Mode],
                                 allowsEmpty: Bool = false, action: @escaping (LauncherModel.Mode?) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            Menu {
-                if allowsEmpty {
-                    Button(tr("Не использовать", "None")) { action(nil) }
-                }
-                ForEach(options, id: \.self) { mode in
-                    Button {
-                        action(mode)
-                    } label: {
-                        if selection == mode {
-                            Label(mode.title, systemImage: "checkmark")
-                        } else {
-                            Text(mode.title)
-                        }
+        let picker = Menu {
+            if allowsEmpty {
+                Button(tr("Не использовать", "None")) { action(nil) }
+            }
+            ForEach(options, id: \.self) { mode in
+                Button {
+                    action(mode)
+                } label: {
+                    if selection == mode {
+                        Label(mode.title, systemImage: "checkmark")
+                    } else {
+                        Text(mode.title)
                     }
                 }
-            } label: {
-                if let selection {
-                    Label(selection.title, systemImage: selection.selectionSymbol)
-                        .font(.body.weight(.medium))
-                } else {
-                    Text(tr("Не используется", "Not in use")).font(.body.weight(.medium))
-                }
             }
-            .menuStyle(.borderedButton)
-            .menuIndicator(.visible)
-            .fixedSize()
-            .accessibilityLabel(title)
-            .accessibilityValue(selection?.title ?? tr("Не используется", "Not in use"))
+        } label: {
+            if let selection {
+                Label(selection.title, systemImage: selection.selectionSymbol)
+                    .font(.body.weight(.medium))
+            } else {
+                Text(tr("Не используется", "Not in use")).font(.body.weight(.medium))
+            }
+        }
+        .menuStyle(.borderedButton)
+        .menuIndicator(.visible)
+        .controlSize(.large)
+        .accessibilityLabel(title)
+        .accessibilityValue(selection?.title ?? tr("Не используется", "Not in use"))
+        let label = Text(title).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+        return ViewThatFits(in: .horizontal) {
+            HStack { label.fixedSize(); Spacer(minLength: 8); picker.fixedSize() }
+            VStack(alignment: .leading, spacing: 6) { label; picker }
         }
     }
 
@@ -591,16 +595,20 @@ struct LauncherActions: View {
             Button(tr("Остановить попытки", "Stop retrying")) { model.cancelReconnect() }
                 .accessibilityIdentifier("cancel-reconnect")
         } else if model.proxyPort == nil {
-            Button(connectTitle, action: connect)
-                .buttonStyle(.borderedProminent)
+            Button(action: connect) {
+                Label(connectTitle, systemImage: model.interruption == nil ? "power" : "arrow.clockwise")
+            }
+                .modifier(ActionStyle())
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canConnect(password: model.ssh.password))
                 .accessibilityIdentifier("connect-proxy")
         } else if !model.appInstalled {
             Link(tr("Скачать Antigravity", "Download Antigravity"), destination: downloadURL)
         } else if !model.launchedHere {
-            Button(tr("Запустить через прокси", "Launch via proxy")) { Task { await model.launch() } }
-                .buttonStyle(.borderedProminent)
+            Button { Task { await model.launch() } } label: {
+                Label(tr("Запустить через прокси", "Launch via proxy"), systemImage: "play.fill")
+            }
+                .modifier(ActionStyle())
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canLaunch)
         }
@@ -651,7 +659,13 @@ private struct SettingsSection<Content: View>: View {
                 isExpanded.toggle()
             } label: {
                 HStack(spacing: 8) {
-                    Label(title, systemImage: symbol).font(.callout.weight(.medium))
+                    Image(systemName: symbol)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 28, height: 28)
+                        .background(Color.accentColor.opacity(0.11), in: RoundedRectangle(cornerRadius: 9))
+                        .accessibilityHidden(true)
+                    Text(title).font(.body.weight(.semibold))
                     Spacer(minLength: 4)
                     Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
                         .font(.caption.weight(.semibold))

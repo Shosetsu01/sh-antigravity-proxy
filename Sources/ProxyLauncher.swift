@@ -93,11 +93,18 @@ struct ProxyLauncherApp: App {
         .defaultSize(width: 480, height: 510)
         .windowResizability(.contentMinSize)
 
-        MenuBarExtra("Antigravity Proxy", systemImage: model.menuSymbol) {
+        MenuBarExtra {
             LauncherMenu(model: model, updates: updates) {
                 lifecycle.showLauncher()
             }
             .environment(\.locale, AppLanguage.shared.locale)
+        } label: {
+            let state = model.menuState
+            Image(nsImage: state.icon)
+                .renderingMode(.template)
+                .accessibilityLabel("Antigravity Proxy")
+                .accessibilityValue(state.title)
+                .help("Antigravity Proxy · " + state.title)
         }
         .menuBarExtraStyle(.window)
     }

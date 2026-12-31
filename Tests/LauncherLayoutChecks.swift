@@ -6,6 +6,14 @@ import SwiftUI
 enum LauncherLayoutChecks {
     static func run() throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
+        let marks = try MenuState.allCases.map { state in
+            let icon = state.icon
+            precondition(icon.isTemplate && icon.size == NSSize(width: 28, height: 18))
+            guard let data = icon.tiffRepresentation else { throw LauncherError.message("Menu icon missing") }
+            return data
+        }
+        precondition(Set(marks).count == MenuState.allCases.count)
+        print("Distinct template menu icons OK")
         try checkFieldFocus()
         let suite = "test.antigravity-proxy.layout." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!

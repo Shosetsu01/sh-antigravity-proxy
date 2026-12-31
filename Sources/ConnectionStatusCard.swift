@@ -4,21 +4,16 @@ import SwiftUI
 struct ConnectionStatusCard: View {
     let model: LauncherModel
     var compact = false
-    private var routeColor: Color {
-        if model.interruption != nil || model.connectionError != nil { return .orange }
-        return model.proxyPort == nil ? .indigo : .teal
-    }
+    private static let artwork = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
+        .flatMap { NSImage(contentsOf: $0) } ?? NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: model.menuSymbol)
-                    .font(.system(size: compact ? 17 : 21, weight: .medium))
-                    .foregroundStyle(.white)
-                    .frame(width: compact ? 34 : 42, height: compact ? 34 : 42)
-                    .background(LinearGradient(colors: [routeColor, Color.blue],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                                in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                Image(nsImage: Self.artwork)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: compact ? 40 : 48, height: compact ? 40 : 48)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     ViewThatFits(in: .horizontal) {

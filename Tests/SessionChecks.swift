@@ -384,7 +384,7 @@ enum SessionChecks {
         precondition(!lifecycle.applicationShouldTerminateAfterLastWindowClosed(application))
         precondition(!lifecycle.applicationShouldHandleReopen(application, hasVisibleWindows: false) && opened == 1)
         precondition(lifecycle.applicationShouldTerminate(application) == .terminateCancel && opened == 2)
-        precondition(model.menuSymbol == "checkmark.shield.fill")
+        precondition(model.menuState == .connected)
 
         route.withLock { $0 = false }
         await model.monitorProxy(now: .now + .seconds(20))
@@ -582,7 +582,7 @@ enum SessionChecks {
         precondition(model.proxyPort == port)
         model.networkDidChange(available: false)
         await model.monitorProxy()
-        precondition(model.waitingForNetwork && model.menuSymbol == "wifi.slash")
+        precondition(model.waitingForNetwork && model.menuState == .offline)
         try await Task.sleep(for: .milliseconds(350))
         precondition(checks.withLock { $0 } == 5)
         model.networkDidChange(available: true)

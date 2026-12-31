@@ -8,6 +8,7 @@ hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mount" "$ima
 trap 'hdiutil detach "$mount"' EXIT
 app="$mount/Antigravity Proxy.app"
 codesign --verify --deep --strict "$app"
+test -s "$app/Contents/Resources/AppIcon.icns"
 cmp Resources/Info.plist "$app/Contents/Info.plist"
 for script in setup-vps-proxy.sh remove-vps-proxy.sh; do
     cmp "Resources/$script" "$app/Contents/Resources/$script"

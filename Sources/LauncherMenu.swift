@@ -2,11 +2,11 @@ import AppKit
 import SwiftUI
 
 extension LauncherModel {
-    var menuSymbol: String {
-        if waitingForNetwork || startupPending { return "wifi.slash" }
-        if reconnectProgress != nil || connectionPhase != nil { return "arrow.triangle.2.circlepath" }
-        if interruption != nil || connectionError != nil { return "exclamationmark.triangle.fill" }
-        return proxyPort == nil ? "shield" : "checkmark.shield.fill"
+    var menuState: MenuState {
+        if waitingForNetwork || startupPending { return .offline }
+        if reconnectProgress != nil || connectionPhase != nil { return .connecting }
+        if interruption != nil || connectionError != nil { return .failed }
+        return proxyPort == nil ? .idle : .connected
     }
 }
 

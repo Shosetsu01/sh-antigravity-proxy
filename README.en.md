@@ -6,7 +6,7 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 1.15.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.15.0/Antigravity-Proxy-1.15.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 2.0.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.0/Antigravity-Proxy-2.0.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 Installation
 ------------
@@ -22,17 +22,23 @@ Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update 
 <details>
 <summary>Verify the download (optional)</summary>
 
-Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.15.0/Antigravity-Proxy-1.15.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.0.0/Antigravity-Proxy-2.0.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-1.15.0.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-2.0.0.dmg.sha256
 ```
 
 An `OK` result confirms the download matches the published checksum. If verification fails, do not open the DMG.
 
 </details>
 
-## First connection in 1.15.0
+## Interface in 2.0
+
+The window and menu use the duck and rainbow from the app icon. In the menu bar a circle beside the duck means disconnected, three dots mean connecting, a checkmark means connected, a slash means waiting for the network and an exclamation mark indicates an error. Click the icon for details.
+
+Controls wrap on narrow windows. On macOS 26 and later the profile bar and primary actions use Liquid Glass. Earlier systems and Macs with Reduce Transparency or Increase Contrast enabled use standard controls.
+
+## First connection
 
 On first launch the guide explains the route, opens connection settings and offers an HTTPS check. Start the editor separately. You can close the guide and reopen it under **Advanced → Connection guide**.
 
@@ -167,7 +173,7 @@ A notification appears when recovery options run out, or immediately if retries 
 
 About one minute after switching to fallback, the launcher checks the primary profile once on a separate connection if it can reconnect without new credentials. Use **Check primary route** to try again. A successful check reveals **Switch back to primary**. The launcher verifies the route again before switching. A failed check leaves the fallback running. Switching keeps the local port but closes existing connections, which can interrupt requests in progress.
 
-Closing the window keeps the launcher and tunnel running. Click the shield in the menu bar for traffic and session controls. Use **Open launcher** or the Dock to show the window. Choose **Quit** or press ⌘Q to exit.
+Closing the window keeps the launcher and tunnel running. Click the duck in the menu bar for traffic and session controls. Use **Open launcher** or the Dock to show the window. Choose **Quit** or press ⌘Q to exit.
 
 The launcher schedules a route check when the network changes. Automatic retries wait while macOS reports no network path. A Wi-Fi connection without internet access may still count as an available path and use the normal retry budget.
 

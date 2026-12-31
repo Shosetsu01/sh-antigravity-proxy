@@ -6,7 +6,7 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 1.13.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.13.0/Antigravity-Proxy-1.13.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 1.14.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.14.0/Antigravity-Proxy-1.14.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 Installation
 ------------
@@ -22,10 +22,10 @@ Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update 
 <details>
 <summary>Verify the download (optional)</summary>
 
-Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.13.0/Antigravity-Proxy-1.13.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.14.0/Antigravity-Proxy-1.14.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-1.13.0.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-1.14.0.dmg.sha256
 ```
 
 An `OK` result confirms the download matches the published checksum. If verification fails, do not open the DMG.
@@ -38,9 +38,9 @@ The launcher follows the order in **System Settings → General → Language & R
 
 Choose **Advanced → Language → System default / Русский / English**. The launcher remembers the choice on this Mac. Changing it leaves the editor, active tunnel and saved profiles alone. macOS controls the language of system prompts.
 
-## Multiple servers in 1.14.0-dev
+## Multiple servers in 1.14.0
 
-The preview calls your existing profile **Default**. It keeps the original preferences and Keychain entries in place. To roll back, quit the editor and launcher and reinstall the previous DMG. Version 1.13.0 will see only the original profile.
+Your existing profile is called **Default**. It keeps the original preferences and Keychain entries in place. To roll back, quit the editor and launcher and reinstall the previous DMG. Version 1.13.0 will see only the original profile.
 
 1. Disconnect the proxy. Click **+** next to the profile, choose a name and connect manually. Each profile has separate bypass rules, fallback routes and Keychain entries. Save the password in Keychain for unattended password authentication.
 2. Open **Priority and availability** and drag the profiles into order. **Check all** tests the primary routes and shuts down temporary tunnels. External SOCKS5 services keep running. If a profile is skipped, check its settings and connect manually.

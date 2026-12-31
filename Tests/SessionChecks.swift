@@ -126,9 +126,21 @@ enum SessionChecks {
         let suite = "test.antigravity-proxy." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
-        let model = LauncherModel(defaults: defaults, healthCheck: ProxyTransport.acceptsLocalSOCKS,
-                                  retryDelay: { _ in .seconds(1) },
-                                  sshConfiguration: folder.appendingPathComponent("ssh_config"), appURL: appURL)
+        let secondarySuite = suite + ".secondary"
+        let secondary = UserDefaults(suiteName: secondarySuite)!
+        defer { secondary.removePersistentDomain(forName: secondarySuite) }
+        let library = ProfileLibrary(root: defaults) { scope in
+            LauncherModel(defaults: scope == nil ? defaults : secondary, scope: scope,
+                          healthCheck: ProxyTransport.acceptsLocalSOCKS, retryDelay: { _ in .seconds(1) },
+                          sshConfiguration: folder.appendingPathComponent("ssh_config"), appURL: appURL)
+        }
+        let original = library.selectedID
+        library.save("Secondary", renaming: false)
+        let other = library.selectedID
+        library.model.bypassHostsText = "*.secondary.example"
+        library.select(original)
+        let model = library.model
+        model.bypassHostsText = "*.primary.example"
         model.mode = .key
         model.ssh.sshProfile = "loopback-test"
         model.autoReconnectEnabled = true
@@ -136,7 +148,7 @@ enum SessionChecks {
         await model.connect()
         guard let port = model.proxyPort else { throw LauncherError.message(model.notice) }
         precondition(model.connectionStatistics?.usesSSH == true && model.connectionStatistics?.isActive == true)
-        try await model.startClient(supervisor: runner, port: port, bypassHosts: [])
+        try await model.startClient(supervisor: runner, port: port, bypassHosts: model.bypassHosts!)
         let listing = Process()
         let out = Pipe()
         listing.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
@@ -159,6 +171,10 @@ enum SessionChecks {
             throw LauncherError.message("Не подтверждено владение тестовым SSH.")
         }
         try await eventually("Событие завершения OpenSSH потерялось") { model.clientPaused && model.interruption != nil }
+        library.select(other)
+        await library.check(connect: true)
+        precondition(other != original && library.selectedID == original && library.model === model)
+        precondition(library.results.isEmpty && model.bypassHostsText == "*.primary.example")
         precondition(model.connectionStatistics?.usesSSH == true && model.connectionStatistics?.isActive == false)
         try await eventually("Автоповтор SSH не восстановил сессию") {
             model.proxyPort == port && !model.clientPaused && model.launchedHere && model.reconnectProgress == nil

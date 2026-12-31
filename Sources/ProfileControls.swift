@@ -6,6 +6,8 @@ struct ProfileControls: View {
     @State private var renaming = false
     @State private var name = ""
     @State private var expanded = false
+    @State private var deletion: ProfileLibrary.Entry?
+    @State private var deletionFailed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -37,6 +39,13 @@ struct ProfileControls: View {
                 .accessibilityIdentifier("profile-rename")
                 .help(tr("Переименовать", "Rename"))
                 .accessibilityLabel(tr("Переименовать", "Rename"))
+                Button {
+                    deletion = profiles.entries.first { $0.id == profiles.selectedID }
+                } label: { Image(systemName: "trash").frame(width: 26, height: 26).contentShape(Rectangle()) }
+                .buttonStyle(.borderless)
+                .help(tr("Удалить выбранный профиль…", "Delete selected profile…"))
+                .accessibilityLabel(tr("Удалить выбранный профиль", "Delete selected profile"))
+                .accessibilityIdentifier("profile-delete")
             }
             .disabled(!profiles.editable)
             .padding(.horizontal, 14)
@@ -91,6 +100,25 @@ struct ProfileControls: View {
                     }.padding(.top, 6)
                 }
             }
+        }
+        .alert(tr("Удалить профиль?", "Delete profile?"),
+               isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }),
+               presenting: deletion) { item in
+            Button(tr("Удалить с Mac", "Delete from Mac"), role: .destructive) {
+                Task {
+                    do { try await profiles.deleteSelected(item.id, removingSecrets: ProfileLibrary.removeSecrets) }
+                    catch { deletionFailed = true }
+                }
+            }
+            Button(tr("Отмена", "Cancel"), role: .cancel) {}
+        } message: { item in
+            Text(tr("«\(item.title)» и его записи Связки ключей будут удалены. Ссылки на этот резерв отключатся. VPS и файлы SSH сохранятся. Отменить удаление нельзя.",
+                    "“\(item.title)” and its Keychain entries will be deleted. References to this backup will be disabled. VPS services and SSH files stay intact. This cannot be undone."))
+        }
+        .alert(tr("Профиль сохранён", "Profile retained"), isPresented: $deletionFailed) {
+            Button("OK") {}
+        } message: {
+            Text(tr("Не удалось завершить удаление. Часть записей Связки ключей могла удалиться. Проверь доступ и повтори.", "Could not finish deletion. Some Keychain items may have been removed. Check access and retry."))
         }
         .sheet(isPresented: $editing) {
             VStack(alignment: .leading, spacing: 14) {

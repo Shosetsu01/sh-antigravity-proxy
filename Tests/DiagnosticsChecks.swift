@@ -31,10 +31,16 @@ enum DiagnosticsChecks {
         precondition(!DiagnosticProbe.validUpgrade(upgrade.replacingOccurrences(of: "101", with: "200"), key: nonce))
         precondition(!DiagnosticProbe.validSocketHost("a.localhost"))
         precondition(!DiagnosticProbe.validSocketHost("https://secret:password@test.example"))
-        data.resetRoute()
-        precondition(data.result == nil && data.latencyMS == nil)
+        data.latencyMS = 50
+        data.sample(totals, now: start + .seconds(80))
+        precondition(!data.samples.isEmpty && data.recoveries == 1)
         data.clear()
-        precondition(data.events.isEmpty)
+        precondition(data.events.isEmpty && data.result == nil && data.latencyMS == nil)
+        precondition(data.samples.isEmpty && data.recoveries == 0 && data.socketHost.isEmpty)
+        data.sample(totals, now: start + .seconds(81))
+        totals.sentBytes += 300
+        data.sample(totals, now: start + .seconds(82))
+        precondition(data.samples.count == 1 && data.samples[0].up == 300)
         print("Bounded event history, rate sampling and recoveries OK")
     }
 

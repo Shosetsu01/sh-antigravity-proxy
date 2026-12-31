@@ -18,6 +18,7 @@ struct ProxyTransportTests {
             try await TransportLifecycleChecks.run()
             try ReleaseChecks.run()
         }
+        if input.first == "profile-keychain-checks" { try await ProfileKeychainChecks.run(); return }
         if input.first == "layout-checks" { try LauncherLayoutChecks.run(); return }
         if let action = input.first, try await RoutingProxyChecks.runAction(action) { return }
         if let action = input.first, try await SessionChecks.runAction(action) { return }

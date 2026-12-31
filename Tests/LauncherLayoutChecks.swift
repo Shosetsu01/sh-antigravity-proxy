@@ -54,6 +54,11 @@ enum LauncherLayoutChecks {
                     precondition(viewport.contains(rect))
                 }
             }
+            let preview = ImportPreview(model: model, incoming: PortableSettings(model)) { _ in }
+            try withWindow(content: preview, size: CGSize(width: 326, height: 325)) { window, host in
+                let apply = try frame(of: "apply-import", in: host)
+                precondition(window.contentRect(forFrameRect: window.frame).contains(apply))
+            }
             for step in SetupStage.allCases {
                 let actions = GuideActions(model: model, stage: .constant(step), finish: {})
                 try withWindow(content: actions.padding(16), size: narrow) { window, host in
@@ -67,7 +72,7 @@ enum LauncherLayoutChecks {
             precondition(profiles.selectedTitle == longName)
             try withWindow(content: ProfileControls(profiles: profiles).padding(12), size: narrow) { window, host in
                 let viewport = window.contentRect(forFrameRect: window.frame)
-                for id in ["profile-picker", "profile-add", "profile-rename"] {
+                for id in ["profile-picker", "profile-add", "profile-rename", "profile-delete"] {
                     let control = try frame(of: id, in: host)
                     precondition(viewport.contains(control))
                 }
@@ -116,7 +121,7 @@ enum LauncherLayoutChecks {
             try withWindow(content: DiagnosticsPanel(model: quick, data: diagnostics).padding(10),
                            size: CGSize(width: 308, height: 620)) { window, host in
                 let viewport = window.contentRect(forFrameRect: window.frame)
-                for id in ["diagnose-route", "preview-report"] {
+                for id in ["diagnose-route", "preview-report", "reset-diagnostics"] {
                     let rect = try frame(of: id, in: host)
                     precondition(viewport.contains(rect))
                 }

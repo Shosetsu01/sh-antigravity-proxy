@@ -35,6 +35,17 @@ enum SetupChecks {
         model.autoReconnectLimit = 5
         model.connectAtStartup = false
         let decoded = try PortableSettings.read(data)
+        precondition(decoded.differences(from: PortableSettings(model)) == [.autoReconnect, .attempts])
+        precondition(!model.importSettings(decoded, fields: []))
+        precondition(model.importSettings(decoded, fields: [.attempts]))
+        precondition(model.autoReconnectLimit == 15 && !model.autoReconnectEnabled)
+        model.quickLaunch = false
+        let reopened = LauncherModel(defaults: store)
+        precondition(reopened.undoSettingsImport() && reopened.autoReconnectLimit == 5 && !reopened.quickLaunch)
+        precondition(!reopened.undoSettingsImport())
+        precondition(reopened.importSettings(decoded, fields: [.attempts, .quickLaunch]))
+        reopened.autoReconnectLimit = 10
+        precondition(!reopened.undoSettingsImport() && reopened.autoReconnectLimit == 10 && !reopened.quickLaunch)
         decoded.apply(to: model)
         precondition(model.autoReconnectLimit == 15 && model.autoReconnectEnabled && model.quickLaunch)
         precondition(!model.connectAtStartup && model.bypassHostsText == "*.private.example")
@@ -59,6 +70,48 @@ enum SetupChecks {
         precondition(library.shouldOfferGuide && library.model.bypassHostsText.isEmpty)
         precondition(store.string(forKey: "unrelated") == "untouched")
         precondition(store.object(forKey: "verifiedPrimary") == nil)
+        try await checkSingleDeletion(store)
+        print("Profile deletion, import selection, persistent undo and manual edits OK")
         print("First run, legacy settings and allowlisted transfer checks passed")
+    }
+
+    private static func checkSingleDeletion(_ store: UserDefaults) async throws {
+        let library = ProfileLibrary(root: store)
+        let original = library.selectedID
+        library.model.bypassHostsText = "first.example"
+        library.save("East", renaming: false)
+        let east = library.selectedID
+        library.model.bypassHostsText = "east.example"
+        library.save("West", renaming: false)
+        let west = library.selectedID
+        library.model.bypassHostsText = "west.example"
+        library.model.profileReserve = ProfileReserve(id: east, primary: [], secondary: [], strict: false, rules: [])
+        library.select(east)
+        do {
+            try await library.deleteSelected(west) { _ in preconditionFailure("Wrong scope") }
+            preconditionFailure("Stale selection")
+        } catch { precondition(library.selectedID == east) }
+        do {
+            try await library.deleteSelected(east) { _ in throw CocoaError(.fileWriteUnknown) }
+            preconditionFailure("Deletion failure swallowed")
+        } catch { precondition(library.entries.count == 3 && library.model.bypassHostsText == "east.example") }
+        var removed: [UUID?] = []
+        try await library.deleteSelected(east) { removed.append($0) }
+        precondition(removed == [east] && library.selectedID == original)
+        precondition(library.model.bypassHostsText == "first.example")
+        try await library.deleteSelected(original) { removed.append($0) }
+        struct LegacyCatalog: Decodable {
+            let entries: [ProfileLibrary.Entry]
+            let selected: UUID
+        }
+        let legacy = try JSONDecoder().decode(LegacyCatalog.self, from: store.data(forKey: "profileCatalog.v1")!)
+        precondition(legacy.selected == west && legacy.entries.map(\.id) == [west, original])
+        precondition(legacy.entries.last?.name == "" && store.object(forKey: LauncherModel.bypassHostsKey) == nil)
+        let loaded = ProfileLibrary(root: store)
+        precondition(!loaded.unavailable && loaded.selectedID == west && loaded.entries.count == 1)
+        precondition(loaded.model.bypassHostsText == "west.example" && loaded.model.profileReserve == nil)
+        try await loaded.deleteSelected(west) { removed.append($0) }
+        precondition(removed == [east, nil, west] && loaded.entries.count == 1)
+        precondition(loaded.model.bypassHostsText.isEmpty && store.string(forKey: "unrelated") == "untouched")
     }
 }

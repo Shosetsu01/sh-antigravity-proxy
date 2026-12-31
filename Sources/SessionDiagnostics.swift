@@ -70,7 +70,12 @@ final class SessionDiagnostics {
         events.append(Entry(kind: kind))
     }
 
-    func clear() { events.removeAll() }
+    func clear() {
+        events.removeAll()
+        recoveries = 0
+        socketHost = ""
+        resetRoute()
+    }
 
     func begin(_ totals: ConnectionStatistics, restored: Bool) {
         result = nil
@@ -81,7 +86,11 @@ final class SessionDiagnostics {
     }
 
     func sample(_ totals: ConnectionStatistics, now: ContinuousClock.Instant = .now) {
-        guard totals.isActive, let (time, sent, received) = baseline else { return }
+        guard totals.isActive else { return }
+        guard let (time, sent, received) = baseline else {
+            baseline = (now, totals.sentBytes, totals.receivedBytes)
+            return
+        }
         let duration = time.duration(to: now)
         guard duration >= .milliseconds(500) else { return }
         baseline = (now, totals.sentBytes, totals.receivedBytes)

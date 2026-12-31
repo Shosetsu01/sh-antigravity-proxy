@@ -13,6 +13,7 @@ final class ProfileLibrary {
     private struct Catalog: Codable {
         var entries: [Entry]
         var selected: UUID
+        var originalRemoved: Bool?
     }
 
     private static let original = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
@@ -47,10 +48,14 @@ final class ProfileLibrary {
            let saved = try? JSONDecoder().decode(Catalog.self, from: data),
            Set(saved.entries.map(\.id)).count == saved.entries.count,
            saved.entries.contains(where: { $0.id == Self.original }),
+           saved.originalRemoved != true || saved.selected != Self.original,
            saved.entries.contains(where: { $0.id == saved.selected }),
            let current = build(saved.selected == Self.original ? nil : saved.selected) {
             catalog = saved
             model = current
+            if saved.originalRemoved == true {
+                catalog.entries.removeAll { $0.id == Self.original }
+            }
         } else {
             catalog = initial
             let current = build(nil) ?? LauncherModel(defaults: root)
@@ -87,6 +92,46 @@ final class ProfileLibrary {
 
     func dismissGuide() { root.set(true, forKey: "setupGuideDismissed") }
 
+    private func clearOriginal() {
+        let profileKeys = ["profileReserve.v1", "settingsUndo.v1", "verifiedPrimary", "activeProxyMode",
+            SavedVPS.defaultsKey, SavedVPS.rememberPasswordKey, "fallbackRouteBindings", "fallbackProxyOrder",
+            "sshProfileName", "sshPrivateKeyPath", "localProxyPort", "confirmedLocalProxyPort",
+            "probeDomain", "strictBypass", LauncherModel.bypassHostsKey, "connectAtStartup", "hideAfterLaunch",
+            "disconnectOnExit", "quickLaunch", "autoReconnect", "reconnectLimit", "managedEndpoints", "savedManagedProxyKinds"]
+        for key in profileKeys { root.removeObject(forKey: key) }
+    }
+
+    static func removeSecrets(_ scope: UUID?) async throws {
+        try await VPSKeychain(scope: scope).deletePassword()
+        let store = ManagedProxyKeychain(scope: scope)
+        for kind in ManagedProxyKind.allCases { try await store.delete(kind) }
+    }
+
+    func deleteSelected(_ id: UUID, removingSecrets: (UUID?) async throws -> Void) async throws {
+        guard editable, selectedID == id else { throw CocoaError(.fileWriteNoPermission) }
+        let remaining = entries.filter { $0.id != id }
+        let nextID = remaining.first?.id ?? Self.original
+        let next = remaining.isEmpty ? nil : make(nextID == Self.original ? nil : nextID)
+        guard remaining.isEmpty || next != nil else { throw CocoaError(.fileReadUnknown) }
+        var failure: Error?
+        await model.whileCheckingProfiles {
+            do { try await removingSecrets(id == Self.original ? nil : id) }
+            catch { failure = error }
+        }
+        if let failure { throw failure }
+        if id == Self.original { clearOriginal() }
+        else { root.removePersistentDomain(forName: "local.antigravity-proxy.launcher.profile." + id.uuidString) }
+
+        // A removed backup must never silently become a future profile with the same name.
+        for item in remaining {
+            let other = item.id == nextID ? next : make(item.id == Self.original ? nil : item.id)
+            if other?.profileReserve?.id == id { other?.profileReserve = nil }
+        }
+        catalog.entries = remaining.isEmpty ? [Entry(id: Self.original, name: "")] : remaining
+        catalog.originalRemoved = !catalog.entries.contains { $0.id == Self.original }
+        activate(next ?? LauncherModel(defaults: root), id: nextID)
+    }
+
     func eraseProfiles(removingSecrets: (UUID?) async throws -> Void) async throws {
         guard editable else { throw CocoaError(.fileWriteNoPermission) }
         var failure: Error?
@@ -101,12 +146,9 @@ final class ProfileLibrary {
         for entry in entries where entry.id != Self.original {
             root.removePersistentDomain(forName: "local.antigravity-proxy.launcher.profile." + entry.id.uuidString)
         }
-        let profileKeys = [Self.key, "profileReserve.v1", "setupGuideDismissed", "verifiedPrimary", "activeProxyMode",
-            SavedVPS.defaultsKey, SavedVPS.rememberPasswordKey, "fallbackRouteBindings", "fallbackProxyOrder",
-            "sshProfileName", "sshPrivateKeyPath", "localProxyPort", "confirmedLocalProxyPort",
-            "probeDomain", "strictBypass", LauncherModel.bypassHostsKey, "connectAtStartup", "hideAfterLaunch",
-            "disconnectOnExit", "quickLaunch", "autoReconnect", "reconnectLimit", "managedEndpoints", "savedManagedProxyKinds"]
-        for key in profileKeys { root.removeObject(forKey: key) }
+        clearOriginal()
+        root.removeObject(forKey: Self.key)
+        root.removeObject(forKey: "setupGuideDismissed")
         catalog = Catalog(entries: [Entry(id: Self.original, name: "")], selected: Self.original)
         model.retireProfile()
         model = LauncherModel(defaults: root)
@@ -117,7 +159,12 @@ final class ProfileLibrary {
     }
 
     private func persist() {
-        if let data = try? JSONEncoder().encode(catalog) { root.set(data, forKey: Self.key) }
+        // Versions through 2.2 require the original UUID. Keep only an empty compatibility entry on disk.
+        var stored = catalog
+        if stored.originalRemoved == true {
+            stored.entries.append(Entry(id: Self.original, name: ""))
+        }
+        if let data = try? JSONEncoder().encode(stored) { root.set(data, forKey: Self.key) }
     }
 
     func valid(_ name: String, renaming: Bool) -> Bool {

@@ -6,7 +6,7 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 2.2.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.2.0/Antigravity-Proxy-2.2.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 2.3.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.3.0/Antigravity-Proxy-2.3.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 Installation
 ------------
@@ -22,10 +22,10 @@ Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update 
 <details>
 <summary>Verify the download (optional)</summary>
 
-Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.2.0/Antigravity-Proxy-2.2.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.3.0/Antigravity-Proxy-2.3.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-2.2.0.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-2.3.0.dmg.sha256
 ```
 
 An `OK` result confirms the download matches the published checksum. If verification fails, do not open the DMG.
@@ -46,6 +46,14 @@ The window and menu use the duck and rainbow from the app icon. In the menu bar 
 
 Controls wrap on narrow windows. On macOS 26 and later the profile bar and primary actions use Liquid Glass. Earlier systems and Macs with Reduce Transparency or Increase Contrast enabled use standard controls.
 
+## Profile management in 2.3
+
+- To remove one profile, disconnect, select the profile, click the trash icon next to the pencil and verify the name before confirming. This removes its settings and Keychain entries and disables references to it as a backup. VPS services, SSH files and other passwords stay intact. Removing the last profile creates an empty default profile.
+- Under **Advanced → Transfer settings → Import**, compare current and incoming values. Uncheck changes you want to skip. **Undo last import** works for the current profile even after a restart. Later manual changes are preserved. The next import replaces the saved snapshot.
+- **Diagnostics → Reset diagnostics** clears events, the graph, route and recovery counts, check results and the WebSocket host. The connection and traffic totals stay intact. New samples appear automatically.
+
+If you delete the original profile and return to 2.2, an empty Default entry may appear. Deleted data stays deleted.
+
 ## First connection
 
 On first launch the guide explains the route, opens connection settings and offers an HTTPS check. Start the editor separately. You can close the guide and reopen it under **Advanced → Connection guide**.
@@ -54,7 +62,7 @@ On first launch the guide explains the route, opens connection settings and offe
 
 Click anywhere on a disclosure row or focus its header and press Space. Under **Advanced → Bypass proxy for**, enable **Loopback exceptions only** to ignore custom bypass rules on the next editor launch. Saved rules are retained. Child processes can ignore proxy settings.
 
-After updating the editor, use **Advanced → Verify Antigravity signature**. This checks Google's signature. Individual features may still be incompatible. Signature verification remains mandatory on launch.
+After updating the editor, use **Advanced → Verification and cleanup → Verify Antigravity signature**. This checks Google's signature. Individual features may still be incompatible. Signature verification remains mandatory on launch.
 
 Disconnect before using **Remove all profiles from Mac**. Confirming erases connection settings and profile Keychain items. General preferences, SSH files, exported JSON and VPS services stay in place.
 
@@ -161,7 +169,7 @@ Open **Diagnostics** and click **Test connection** with a proxy connected. The l
 
 The probes use the selected proxy and health-check domain. For CONNECT the launcher creates a temporary router on 127.0.0.1 without custom bypass rules and stops it after testing. WebSocket is skipped by default. To test a WSS handshake on your own server at port 443 and path `/`, enter just the domain without a scheme, credentials or path. The domain is used only for the manual test and is not saved in preferences. A successful handshake does not guarantee that the editor’s voice service works.
 
-The chart shows the last 60 speed samples. HTTPS time includes connection setup and the response. Up to 100 events and a recovery count are kept in memory until quit. You can clear the event list. Choose **Preview report** before **Copy**. The report includes check results, event times and numeric metrics. It excludes addresses, usernames, keys, passwords and raw errors. Copied text remains on the system clipboard.
+The chart shows the last 60 speed samples. HTTPS time includes connection setup and the response. Up to 100 events and a recovery count are kept in memory until quit. Use Reset diagnostics to clear local diagnostics. Choose **Preview report** before **Copy**. The report includes check results, event times and numeric metrics. It excludes addresses, usernames, keys, passwords and raw errors. Copied text remains on the system clipboard.
 
 ## Bypass rules
 
@@ -222,6 +230,7 @@ The command bumps the build and download links, commits locally, runs tests and 
 
 The build runs Swift routing and connection counter checks and verifies the app signature and DMG integrity.
 
+- After building, run `.build.noindex/ProxyTransportTests profile-keychain-checks` to test two temporary profiles sharing a login and host. This creates and removes only test Keychain entries.
 - After building, run `python3 Tests/test_proxy_transport.py` for routing, interruption, child process suspension, reconnection and shutdown. Add `--chromium` for domain tests in a temporary Chrome profile, `--ssh` for real SSH process failure against a local server with temporary keys, or `--layout` for narrow and standard windows in a macOS desktop session.
 - After installation, run `python3 Tests/test_bundle.py "/Applications/Antigravity Proxy.app"` for SOCKS5 startup, process cleanup and a temporary local Hysteria server.
 - Run `bash Tests/test_vps_scripts.sh` for server tests with simulated services, downloads and sockets. Use a separate Ubuntu test machine for live installation checks.

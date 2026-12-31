@@ -34,13 +34,102 @@ struct PortableSettings: Codable, Equatable {
         return settings
     }
 
-    @MainActor func apply(to model: LauncherModel) {
+    enum Field: String, Codable, CaseIterable {
+        case autoReconnect, attempts, quickLaunch, hideAfterLaunch, disconnectOnExit
+
+        var title: String {
+            switch self {
+            case .autoReconnect: tr("Автоповтор", "Automatic retries")
+            case .attempts: tr("Попытки", "Attempts")
+            case .quickLaunch: tr("Быстрый запуск", "Quick launch")
+            case .hideAfterLaunch: tr("Скрытие окна", "Hide window")
+            case .disconnectOnExit: tr("Отключение после выхода", "Disconnect on exit")
+            }
+        }
+    }
+
+    func display(_ field: Field) -> String {
+        let enabled: Bool
+        switch field {
+        case .attempts: return String(attempts)
+        case .autoReconnect: enabled = autoReconnect
+        case .quickLaunch: enabled = quickLaunch
+        case .hideAfterLaunch: enabled = hideAfterLaunch
+        case .disconnectOnExit: enabled = disconnectOnExit
+        }
+        return enabled ? tr("вкл.", "on") : tr("выкл.", "off")
+    }
+
+    func differences(from old: Self) -> Set<Field> {
+        var changed = Set<Field>()
+        if autoReconnect != old.autoReconnect { changed.insert(.autoReconnect) }
+        if attempts != old.attempts { changed.insert(.attempts) }
+        if quickLaunch != old.quickLaunch { changed.insert(.quickLaunch) }
+        if hideAfterLaunch != old.hideAfterLaunch { changed.insert(.hideAfterLaunch) }
+        if disconnectOnExit != old.disconnectOnExit { changed.insert(.disconnectOnExit) }
+        return changed
+    }
+
+    @MainActor func apply(to model: LauncherModel, fields: Set<Field> = Set(Field.allCases)) {
         guard model.canChangeProfile else { return }
-        model.autoReconnectLimit = attempts
-        model.autoReconnectEnabled = autoReconnect
-        model.quickLaunch = quickLaunch
-        model.hideAfterLaunch = hideAfterLaunch
-        model.disconnectOnExit = disconnectOnExit
+        if fields.contains(.attempts) { model.autoReconnectLimit = attempts }
+        if fields.contains(.autoReconnect) { model.autoReconnectEnabled = autoReconnect }
+        if fields.contains(.quickLaunch) { model.quickLaunch = quickLaunch }
+        if fields.contains(.hideAfterLaunch) { model.hideAfterLaunch = hideAfterLaunch }
+        if fields.contains(.disconnectOnExit) { model.disconnectOnExit = disconnectOnExit }
+    }
+}
+
+struct SettingsUndo: Codable {
+    let before: PortableSettings
+    let imported: PortableSettings
+    let fields: Set<PortableSettings.Field>
+}
+
+struct ImportPreview: View {
+    let model: LauncherModel
+    let incoming: PortableSettings
+    let finish: (Bool) -> Void
+    @State private var selected: Set<PortableSettings.Field>
+
+    init(model: LauncherModel, incoming: PortableSettings, finish: @escaping (Bool) -> Void) {
+        self.model = model
+        self.incoming = incoming
+        self.finish = finish
+        _selected = State(initialValue: incoming.differences(from: PortableSettings(model)))
+    }
+
+    var body: some View {
+        let current = PortableSettings(model)
+        let changes = incoming.differences(from: current)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(tr("Импорт настроек", "Import settings")).font(.headline)
+            Text(changes.isEmpty ? tr("Настройки совпадают.", "Settings already match.") :
+                 tr("Сейчас → после импорта", "Current → imported")).foregroundStyle(.secondary)
+            ForEach(PortableSettings.Field.allCases, id: \.self) { field in
+                Toggle(isOn: Binding(get: { selected.contains(field) }, set: { enabled in
+                    if enabled { selected.insert(field) } else { selected.remove(field) }
+                })) {
+                    HStack {
+                        Text(field.title)
+                        Spacer()
+                        Text(current.display(field) + " → " + incoming.display(field)).fixedSize()
+                    }
+                }
+                .disabled(!changes.contains(field))
+            }
+            Divider()
+            HStack {
+                Spacer()
+                Button(tr("Отмена", "Cancel")) { finish(false) }.keyboardShortcut(.cancelAction)
+                Button(tr("Применить", "Apply")) {
+                    if model.importSettings(incoming, fields: selected) { finish(true) }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(selected.isDisjoint(with: changes) || !model.canChangeProfile)
+                .accessibilityIdentifier("apply-import")
+            }
+        }.padding(16).frame(width: 326)
     }
 }
 
@@ -60,31 +149,25 @@ struct TransferPanel: View {
                     .disabled(!model.canChangeProfile)
                     .accessibilityIdentifier("import-settings")
             }
+            if model.settingsUndo != nil {
+                Button(tr("Отменить последний импорт", "Undo last import")) {
+                    let complete = model.undoSettingsImport()
+                    status = complete ? tr("Импорт отменён.", "Import undone.") :
+                        tr("Более поздние изменения сохранены.", "Later edits were kept.")
+                }
+                .disabled(!model.canChangeProfile)
+                .accessibilityIdentifier("undo-import")
+            }
             if !status.isEmpty { Text(status).font(.caption).fixedSize(horizontal: false, vertical: true) }
         }
-        .alert(tr("Применить к текущему профилю?", "Apply to the current profile?"),
-               isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-               presenting: pending) { item in
-            Button(tr("Применить", "Apply")) {
-                guard model.canChangeProfile else { return }
-                item.apply(to: model)
-                status = tr("Настройки применены.", "Settings applied.")
-            }.disabled(!model.canChangeProfile)
-            Button(tr("Отмена", "Cancel"), role: .cancel) {}
-        } message: { item in
-            Text(summary(item))
+        .sheet(isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
+            if let pending {
+                ImportPreview(model: model, incoming: pending) { applied in
+                    self.pending = nil
+                    if applied { status = tr("Настройки применены.", "Settings applied.") }
+                }
+            }
         }
-    }
-
-    private func summary(_ item: PortableSettings) -> String {
-        func state(_ value: Bool) -> String { value ? tr("вкл.", "on") : tr("выкл.", "off") }
-        return [
-            tr("Автоповтор", "Automatic retries") + " — " + state(item.autoReconnect),
-            tr("Попытки", "Attempts") + " — " + String(item.attempts),
-            tr("Быстрый запуск", "Quick launch") + " — " + state(item.quickLaunch),
-            tr("Скрытие окна", "Hide window") + " — " + state(item.hideAfterLaunch),
-            tr("Отключение после выхода", "Disconnect on exit") + " — " + state(item.disconnectOnExit)
-        ].joined(separator: "\n")
     }
 
     private func save() {

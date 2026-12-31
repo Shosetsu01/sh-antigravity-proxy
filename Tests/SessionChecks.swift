@@ -633,6 +633,12 @@ enum SessionChecks {
         // The loopback server accepts CONNECT, then deliberately drops TLS.
         precondition(result?.connect == .passed && result?.https == .failed)
         precondition(!model.diagnostics.report.contains("SENSITIVE") && model.proxyPort == port)
+        let started = model.connectionStatistics?.startedAt
+        model.clearDiagnostics()
+        precondition(model.lastProbe == nil && model.routeStats == RouteStats() && model.diagnostics.result == nil)
+        precondition(model.proxyPort == port && model.launchedHere && !model.clientPaused)
+        precondition(model.connectionStatistics?.startedAt == started && model.connectionStatistics?.isActive == true)
+        print("Reset diagnostics without disconnecting the active client OK")
         model.networkDidChange(available: false)
         await model.runDiagnostics()
         precondition(model.diagnostics.result?.issue == .offline)

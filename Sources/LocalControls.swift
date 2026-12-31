@@ -67,11 +67,7 @@ struct LocalControls: View {
             Button(tr("Удалить с Mac", "Remove from Mac"), role: .destructive) {
                 Task {
                     do {
-                        try await profiles.eraseProfiles { scope in
-                            try await VPSKeychain(scope: scope).deletePassword()
-                            let store = ManagedProxyKeychain(scope: scope)
-                            for kind in ManagedProxyKind.allCases { try await store.delete(kind) }
-                        }
+                        try await profiles.eraseProfiles(removingSecrets: ProfileLibrary.removeSecrets)
                     } catch {
                         failed = true
                         status = tr("Очистка не завершена. Часть паролей могла удалиться. Проверь Связку ключей и повтори.", "Cleanup incomplete. Some passwords may have been removed. Check Keychain and retry.")

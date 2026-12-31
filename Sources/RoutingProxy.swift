@@ -65,6 +65,7 @@ final class RoutingProxy: @unchecked Sendable {
     private var stopped = false
     private var totals = RouteStats()
     var stats: RouteStats { queue.sync { totals } }
+    func resetStats() { queue.sync { totals = RouteStats() } }
     private static let maximumSessions = 512
 
     var port: UInt16 { queue.sync { boundPort } }

@@ -6,6 +6,7 @@ struct DiagnosticsPanel: View {
     @Bindable var data: SessionDiagnostics
     @State private var preview: String?
     @State private var history = false
+    @State private var confirmReset = false
     @State private var copyFailed = false
 
     private var validHost: Bool {
@@ -61,8 +62,6 @@ struct DiagnosticsPanel: View {
                             Text(entry.kind.title)
                         }
                     }
-                    Button(tr("Очистить журнал", "Clear events")) { data.clear() }
-                        .disabled(data.events.isEmpty)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             Button(tr("Предпросмотр отчёта…", "Preview report…")) {
@@ -70,6 +69,21 @@ struct DiagnosticsPanel: View {
                 preview = data.report
             }
             .accessibilityIdentifier("preview-report")
+            Button(role: .destructive) { confirmReset = true } label: {
+                Label(tr("Сбросить диагностику…", "Reset diagnostics…"), systemImage: "trash")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("reset-diagnostics")
+            .alert(tr("Сбросить диагностику?", "Reset diagnostics?"), isPresented: $confirmReset) {
+                Button(tr("Сбросить", "Reset"), role: .destructive) {
+                    model.clearDiagnostics()
+                    history = false
+                }
+                Button(tr("Отмена", "Cancel"), role: .cancel) {}
+            } message: {
+                Text(tr("Журнал, график, счётчики маршрутов и восстановлений, результаты и адрес WebSocket будут очищены. Соединение и общий трафик сохранятся.",
+                        "Clears events, graph, route and recovery counts, results and the WebSocket host. The connection and traffic totals stay intact."))
+            }
         }
         .font(.callout)
         .sheet(isPresented: Binding(get: { preview != nil }, set: { if !$0 { preview = nil } })) {

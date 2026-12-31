@@ -165,9 +165,21 @@ final class LauncherModel {
     let diagnostics = SessionDiagnostics()
     @ObservationIgnored private var diagnosticTask: Task<DiagnosticResult, Never>?
 
+    @ObservationIgnored private var diagnosticEpoch = 0
+
+    func clearDiagnostics() {
+        diagnosticEpoch += 1
+        diagnosticTask?.cancel()
+        diagnostics.clear()
+        lastProbe = nil
+        router?.resetStats()
+        routeStats = RouteStats()
+    }
+
     func runDiagnostics() async {
         guard let port = proxyPort, let mode = activeMode, !diagnostics.running, !isBusy else { return }
         guard networkAvailable else { diagnostics.result = DiagnosticResult(issue: .offline); return }
+        let epoch = diagnosticEpoch
         let losses = networkLossCount
         let generation = connectionGeneration
         let host = probeHost
@@ -184,7 +196,7 @@ final class LauncherModel {
         }
         diagnosticTask = task
         let result = await task.value
-        guard generation == connectionGeneration, proxyPort == port, losses == networkLossCount else { return }
+        guard epoch == diagnosticEpoch, generation == connectionGeneration, proxyPort == port, losses == networkLossCount else { return }
         diagnostics.result = result
         diagnostics.record(.checked)
     }
@@ -214,6 +226,31 @@ final class LauncherModel {
     @ObservationIgnored private var startupHandled = false
     private(set) var startupPending = false
     @ObservationIgnored var hideLauncher: (() -> Void)?
+
+    private(set) var settingsUndo: SettingsUndo?
+
+    func importSettings(_ incoming: PortableSettings, fields: Set<PortableSettings.Field>) -> Bool {
+        guard canChangeProfile else { return false }
+        let current = PortableSettings(self)
+        let changed = incoming.differences(from: current).intersection(fields)
+        guard !changed.isEmpty else { return false }
+        let undo = SettingsUndo(before: current, imported: incoming, fields: changed)
+        guard let data = try? JSONEncoder().encode(undo) else { return false }
+        defaults.set(data, forKey: "settingsUndo.v1")
+        settingsUndo = undo
+        incoming.apply(to: self, fields: changed)
+        return true
+    }
+
+    func undoSettingsImport() -> Bool {
+        guard canChangeProfile, let undo = settingsUndo else { return false }
+        let edited = undo.imported.differences(from: PortableSettings(self))
+        let restore = undo.fields.subtracting(edited)
+        undo.before.apply(to: self, fields: restore)
+        defaults.removeObject(forKey: "settingsUndo.v1")
+        settingsUndo = nil
+        return restore == undo.fields
+    }
 
     var quickLaunch: Bool {
         didSet { defaults.set(quickLaunch, forKey: "quickLaunch") }
@@ -295,6 +332,12 @@ final class LauncherModel {
          sshConfiguration: URL? = nil, appURL: URL = ProxyTransport.appURL) {
         let saved = SavedVPS.read(from: defaults)
         self.defaults = defaults
+        if let data = defaults.data(forKey: "settingsUndo.v1"),
+           let saved = try? JSONDecoder().decode(SettingsUndo.self, from: data),
+           saved.before.version == 1, saved.imported.version == 1,
+           Self.reconnectLimits.contains(saved.before.attempts), Self.reconnectLimits.contains(saved.imported.attempts) {
+            settingsUndo = saved
+        }
         profileReserve = defaults.data(forKey: "profileReserve.v1").flatMap { try? JSONDecoder().decode(ProfileReserve.self, from: $0) }
         self.keychain = VPSKeychain(scope: scope)
         self.managedKeychain = managedKeychain ?? ManagedProxyKeychain(scope: scope)
@@ -1344,9 +1387,10 @@ final class LauncherModel {
         let check = healthFailure
         let host = probeHost
         let generation = connectionGeneration
+        let epoch = diagnosticEpoch
         let start = ContinuousClock.now
         let result = await Task.detached { check(port, host) }.value
-        if connectionGeneration == generation {
+        if connectionGeneration == generation && epoch == diagnosticEpoch {
             let elapsed = start.duration(to: .now).components
             diagnostics.latencyMS = result == nil ? Int(elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000) : nil
             lastProbe = result?.message ?? "HTTPS · 204"

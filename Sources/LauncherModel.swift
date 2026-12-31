@@ -136,6 +136,31 @@ final class LauncherModel {
         let value = probeDomain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return value.isEmpty ? ProxyTransport.healthHost : value
     }
+    let diagnostics = SessionDiagnostics()
+    @ObservationIgnored private var diagnosticTask: Task<DiagnosticResult, Never>?
+
+    func runDiagnostics() async {
+        guard let port = proxyPort, let mode = activeMode, !diagnostics.running, !isBusy else { return }
+        let generation = connectionGeneration
+        let host = probeHost
+        let socket = diagnostics.socketHost.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard socket.isEmpty || DiagnosticProbe.validSocketHost(socket) else { return }
+        let alive = mode == .local || transportSlot.owned?.isAlive == true
+        let ssh = mode.isSSH
+        diagnostics.running = true
+        diagnostics.result = nil
+        defer { diagnostics.running = false; diagnosticTask = nil }
+        let task = Task.detached {
+            await DiagnosticProbe.run(port: port, host: host, socketHost: socket.isEmpty ? nil : socket,
+                                      transportAlive: alive, ssh: ssh)
+        }
+        diagnosticTask = task
+        let result = await task.value
+        guard generation == connectionGeneration, proxyPort == port else { return }
+        diagnostics.result = result
+        diagnostics.record(.checked)
+    }
+
     private(set) var routeStats = RouteStats()
     private(set) var lastProbe: String?
     var bypassHostsText: String {
@@ -590,6 +615,7 @@ final class LauncherModel {
         monitoring = Task { [weak self] in
             while !Task.isCancelled, self != nil {
                 self?.refreshStatus()
+                if let totals = self?.connectionStatistics { self?.diagnostics.sample(totals) }
                 await self?.monitorProxy()
                 self?.schedulePrimaryProbe()
                 try? await Task.sleep(for: .seconds(1))
@@ -618,6 +644,7 @@ final class LauncherModel {
             if let sessionActivity { ProcessInfo.processInfo.endActivity(sessionActivity); self.sessionActivity = nil }
             if disconnectOnExit {
                 cancelReconnect()
+                diagnostics.record(.disconnected)
                 stopOwnedProxy()
                 interruption = nil
                 connectionError = nil
@@ -661,6 +688,7 @@ final class LauncherModel {
             try await connectOnce(using: primary, password: secret, automatic: atStartup, usesKeychain: password.isEmpty)
             if shouldLaunch { await launch() }
         } catch {
+            diagnostics.record(.failed)
             connectionError = "\(primary.title) — \(error.localizedDescription)"
             if (error as? SSHFailure)?.requiresUser == true { allowPrimaryProbe = false }
             let available = reserves.filter { canRetry($0, password: secret) }
@@ -773,6 +801,8 @@ final class LauncherModel {
             sessionPassword = vps?.password ?? password
             refreshStatistics()
             let restored = interruption != nil
+            if let connectionStatistics { diagnostics.begin(connectionStatistics, restored: restored) }
+            if target != mode { diagnostics.record(.fallback) }
             interruption = nil
             connectionError = nil
             notice = restored ? (resuming && launchedHere ? tr("Соединение восстановлено. Antigravity продолжает работу.", "Connection restored. Antigravity has resumed.") : tr("Соединение восстановлено.", "Connection restored.")) : tr("Прокси подключён.", "Proxy connected.")
@@ -908,6 +938,7 @@ final class LauncherModel {
     func disconnect() {
         refreshStatus()
         guard !keepsLauncherOpen, !isBusy else { return }
+        diagnostics.record(.disconnected)
         stopOwnedProxy()
         connectionError = nil
         guard cleanupWarning == nil else { notice = ""; return }
@@ -921,6 +952,7 @@ final class LauncherModel {
     func networkDidChange(available: Bool) {
         primaryReady = false
         if networkAvailable && !available { networkLossCount += 1 }
+        if networkAvailable != available { diagnostics.record(available ? .networkUp : .networkDown) }
         networkAvailable = available
         if available && startupPending { Task { [weak self] in await self?.connectWhenReady() } }
         scheduleWakeCheck()
@@ -949,6 +981,7 @@ final class LauncherModel {
 
     private func connectionLost(_ reason: String) {
         guard proxyPort != nil else { return }
+        diagnostics.record(.lost)
         let lostAt = ContinuousClock.now
         router?.setEnabled(false)
         var detail = reason
@@ -1011,6 +1044,7 @@ final class LauncherModel {
                         try await Task.sleep(for: .milliseconds(networkAvailable ? 100 : 500))
                     }
                     try Task.checkCancellation()
+                    diagnostics.record(.retry)
                     let lossesBeforeAttempt = networkLossCount
                     do {
                         try await connectOnce(using: route, password: password, automatic: true)
@@ -1020,6 +1054,7 @@ final class LauncherModel {
                         if networkLossCount != lossesBeforeAttempt && (error as? SSHFailure)?.requiresUser != true {
                             continue
                         }
+                        diagnostics.record(.failed)
                         let detail = "\(route.title) — \(error.localizedDescription)"
                         connectionError = detail
                         if let failure = error as? SSHFailure, failure.requiresUser {
@@ -1035,6 +1070,7 @@ final class LauncherModel {
                 }
             }
         } catch {
+            diagnostics.record(.cancelled)
             notice = tr("Автопереподключение остановлено.", "Automatic reconnection stopped.")
             return
         }
@@ -1078,6 +1114,8 @@ final class LauncherModel {
             connectionStatistics?.endedAt = instant
             connectionMeter = nil
         }
+        diagnosticTask?.cancel()
+        diagnostics.resetRoute()
         connectionGeneration += 1
         sessionPassword = ""
         primaryReady = false
@@ -1165,6 +1203,10 @@ final class LauncherModel {
             defaults.set(binding(for: target), forKey: "verifiedPrimary")
             nextHealthCheck = .now + .seconds(10)
             previousHealthFailure = false
+            diagnosticTask?.cancel()
+            diagnostics.resetRoute()
+            if let connectionStatistics { diagnostics.begin(connectionStatistics, restored: false) }
+            diagnostics.record(.primary)
             notice = tr("Основное соединение восстановлено.", "Back on the primary connection.")
             stopTransport(previous, port: oldPort)
         } catch {
@@ -1176,8 +1218,11 @@ final class LauncherModel {
         let check = healthFailure
         let host = probeHost
         let generation = connectionGeneration
+        let start = ContinuousClock.now
         let result = await Task.detached { check(port, host) }.value
         if connectionGeneration == generation {
+            let elapsed = start.duration(to: .now).components
+            diagnostics.latencyMS = result == nil ? Int(elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000) : nil
             lastProbe = result ?? "HTTPS · 204"
         }
         return result

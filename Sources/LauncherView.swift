@@ -17,6 +17,7 @@ struct LauncherView: View {
     @State private var editingBypassHosts = false
     @State private var showingConnectionSettings = true
     @State private var showingAdvancedSettings = false
+    @State private var showingDiagnostics = false
     @State private var vpsAction: VPSAction?
     @State private var reserveSetupRequest = 0
     @State private var showingReserveHelp = false
@@ -110,6 +111,10 @@ struct LauncherView: View {
                 connectionFields
             }
             advancedSettings
+            SettingsSection(title: tr("Диагностика", "Diagnostics"), symbol: "waveform.path.ecg",
+                            identifier: "diagnostics-section", isExpanded: $showingDiagnostics) {
+                RouteDiagnosticsView(model: model)
+            }
             feedback
 
             HStack(spacing: 4) {
@@ -330,8 +335,6 @@ struct LauncherView: View {
                 fallbackSettings
                 Divider()
                 bypassSettings
-                Divider()
-                RouteDiagnosticsView(model: model)
                 Divider()
                 Toggle(tr("Проверять обновления при запуске", "Check for updates at launch"), isOn: $checkAtLaunch)
                 Text(tr("Проверка идёт через GitHub вне туннеля редактора. GitHub увидит IP подключения. Установка только по кнопке «Обновить».", "Checks contact GitHub outside the editor tunnel. GitHub sees your IP address. Installation requires clicking Update."))

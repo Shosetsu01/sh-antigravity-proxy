@@ -11,6 +11,7 @@ struct ProxyTransportTests {
         // The SSH diagnostics below assert specific Russian text.
         if input.isEmpty {
             LanguageChecks.run()
+            DiagnosticsChecks.run()
             UserDefaults.standard.register(defaults: [AppLanguage.key: "ru"])
 
             try await TransportLifecycleChecks.run()

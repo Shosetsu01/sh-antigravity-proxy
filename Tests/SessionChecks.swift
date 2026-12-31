@@ -15,6 +15,14 @@ enum SessionChecks {
             exit(ManagedClient.executeAfterRelease(arguments: ["fixture-root"]) { fixture })
         }
         guard ["session-checks", "ssh-session-checks", "fixture-root", "fixture-child", "fixture-sibling", "fixture-owner"].contains(action) else { return false }
+        // Layout checks may switch the language in another copy of this test executable.
+        // Keep notification assertions in this process independent of those changes.
+        if action == "session-checks" || action == "ssh-session-checks" {
+            let defaults = UserDefaults.standard
+            var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+            arguments[AppLanguage.key] = "ru"
+            defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        }
         let env = ProcessInfo.processInfo.environment
         guard let folder = env["LAUNCHER_TEST_DIR"], let port = env["LAUNCHER_TEST_PORT"].flatMap(UInt16.init),
               let bundle = env["LAUNCHER_TEST_BUNDLE"] else {
@@ -499,9 +507,19 @@ enum SessionChecks {
             return count > 2 && model.launchedHere
         }
         precondition(hides == 1 && model.proxyPort == port)
+        model.notice = "SENSITIVE"
+        await model.runDiagnostics()
+        let result = model.diagnostics.result
+        precondition(result?.transport == .passed && result?.socks == .passed)
+        precondition(result?.authentication == .skipped && result?.websocket == .skipped)
+        // The loopback server accepts CONNECT, then deliberately drops TLS.
+        precondition(result?.connect == .passed && result?.https == .failed)
+        precondition(!model.diagnostics.report.contains("SENSITIVE") && model.proxyPort == port)
+        print("Manual diagnostics distinguished CONNECT from TLS failure without changing the session")
         model.closeClient()
         try await eventually("Отключение после закрытия не сработало") { model.refreshStatus(); return model.proxyPort == nil }
         await model.runStartup()
+        precondition(model.diagnostics.result == nil)
         precondition(model.proxyPort == nil && hides == 1 && ProxyTransport.acceptsLocalSOCKS(port: port))
         print("Startup, edited profile guard, hide, disconnect and external SOCKS ownership OK")
     }

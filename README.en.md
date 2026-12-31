@@ -115,6 +115,14 @@ The top of the window shows uploaded and downloaded data in decimal MB (1 MB = 1
 
 Quitting the editor preserves the current totals. On disconnect or interruption, counters freeze until the next successful connection resets them. Statistics live in memory. In narrow windows, counters wrap onto two rows and the form scrolls while controls stay at the bottom.
 
+## Diagnostics in the 1.13.0 preview
+
+Open **Diagnostics** and click **Test connection** with a proxy connected. The launcher checks the transport, SOCKS5 handshake, HTTP CONNECT and HTTPS. It uses the existing SSH session to confirm login without requesting credentials again. CONNECT can succeed even if TLS or the HTTPS response fails.
+
+The probes use the selected proxy and health-check domain. For CONNECT the launcher creates a temporary router on 127.0.0.1 without custom bypass rules and stops it after testing. WebSocket is skipped by default. To test a WSS handshake on your own server at port 443 and path `/`, enter just the domain without a scheme, credentials or path. The domain is used only for the manual test and is not saved in preferences. A successful handshake does not guarantee that the editor’s voice service works.
+
+The chart shows the last 60 speed samples. HTTPS time includes connection setup and the response. Up to 100 events and a recovery count are kept in memory until quit. You can clear the event list. Choose **Preview report** before **Copy**. The report includes check results, event times and numeric metrics. It excludes addresses, usernames, keys, passwords and raw errors. Copied text remains on the system clipboard.
+
 ## Bypass rules
 
 Edit **Bypass proxy for** and relaunch Antigravity through the launcher. For example, `*.work.example` sends `work.example`, `git.work.example` and `a.b.work.example` directly through the Mac. The proxy still handles `notwork.example`. You can mix domain suffixes, individual hosts and IP addresses. Loopback is already included.
@@ -129,7 +137,7 @@ The local port accepts SOCKS5 and HTTP/1.1 CONNECT tunnels to hostnames on port 
 
 The launcher verifies the route before declaring it ready. About every 10 seconds, it sends a credential-free HTTPS HEAD request through the proxy to `connectivitycheck.gstatic.com/generate_204`. It expects HTTP 204 without redirects. Two consecutive failures trigger interruption handling. SSH process termination is monitored separately.
 
-Under **Advanced → Route diagnostics**, you can specify your own domain with a trusted TLS certificate and a 204 response to `HEAD /generate_204`. This check tests connectivity only. It cannot confirm your country or the availability of individual APIs. The loopback listener accepts up to 512 concurrent sessions. Other local processes that know the port can also use it and contribute to the counters.
+Under **Diagnostics** (**Advanced → Route diagnostics** in 1.12.0), you can specify your own domain with a trusted TLS certificate and a 204 response to `HEAD /generate_204`. This check tests connectivity only. It cannot confirm your country or the availability of individual APIs. The loopback listener accepts up to 512 concurrent sessions. Other local processes that know the port can also use it and contribute to the counters.
 
 On interruption, the router closes connections and the launcher pauses the editor it started and tracked child processes. The window shows the cause and latest error.
 

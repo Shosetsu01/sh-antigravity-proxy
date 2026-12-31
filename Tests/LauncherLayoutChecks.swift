@@ -58,6 +58,19 @@ enum LauncherLayoutChecks {
                     precondition(viewport.contains(rect))
                 }
             }
+            let diagnostics = quick.diagnostics
+            let totals = ConnectionStatistics(usesSSH: true, startedAt: .now)
+            diagnostics.begin(totals, restored: false)
+            diagnostics.sample(totals, now: totals.startedAt + .seconds(1))
+            diagnostics.result = DiagnosticResult(transport: .passed, socks: .passed, connect: .failed)
+            try withWindow(content: DiagnosticsPanel(model: quick, data: diagnostics).padding(10),
+                           size: CGSize(width: 308, height: 620)) { window, host in
+                let viewport = window.contentRect(forFrameRect: window.frame)
+                for id in ["diagnose-route", "preview-report"] {
+                    let rect = try frame(of: id, in: host)
+                    precondition(viewport.contains(rect))
+                }
+            }
             try checkLanguage(model: model, choice: choice)
         }
     }

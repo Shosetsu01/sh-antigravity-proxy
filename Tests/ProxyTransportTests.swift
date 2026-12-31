@@ -12,6 +12,7 @@ struct ProxyTransportTests {
         if input.isEmpty {
             LanguageChecks.run()
             DiagnosticsChecks.run()
+            try SetupChecks.run()
             UserDefaults.standard.register(defaults: [AppLanguage.key: "ru"])
 
             try await TransportLifecycleChecks.run()

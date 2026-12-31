@@ -14,6 +14,7 @@ struct LauncherView: View {
     @AppStorage("checkGitHubAtLaunch") private var checkAtLaunch = true
     @ObservedObject var updates: ReleaseCheck
     var profiles: ProfileLibrary? = nil
+    @State private var guide: SetupStage?
     @State private var choosingKey = false
     @State private var editingBypassHosts = false
     @State private var showingConnectionSettings = true
@@ -28,7 +29,24 @@ struct LauncherView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { scroll in
-                ScrollView { settings }
+                ScrollView {
+                    if let guide {
+                        VStack(alignment: .leading, spacing: 16) {
+                            GuideHeader(stage: guide).id("guide-start")
+                            if guide == .details { connectionFields }
+                            if guide == .check {
+                                ConnectionStatusCard(model: model).id("status")
+                                if model.proxyPort == nil {
+                                    Text(model.mode.title).font(.headline)
+                                }
+                                feedback
+                            }
+                        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                    } else { settings }
+                }
+                    .onChange(of: guide) { _, step in
+                        scroll.scrollTo(step == nil ? "status" : "guide-start", anchor: .top)
+                    }
                     .onChange(of: model.connectionPhase != nil || model.reconnectProgress != nil) { _, connecting in
                         if connecting || model.connectionError != nil { scroll.scrollTo("status", anchor: .top) }
                     }
@@ -59,7 +77,14 @@ struct LauncherView: View {
                     Text(updates.status).font(.caption).lineLimit(3).help(updates.status)
                 }.padding(.horizontal, 16).padding(.top, 8)
             }
-            LauncherActions(model: model)
+            Group {
+                if guide != nil {
+                    GuideActions(model: model, stage: $guide) {
+                        profiles?.dismissGuide()
+                        guide = nil
+                    }
+                } else { LauncherActions(model: model) }
+            }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
         }
@@ -69,8 +94,17 @@ struct LauncherView: View {
         .task { if checkAtLaunch && Bundle.main.bundleURL.pathExtension == "app" { updates.checkAtStartup() } }
         .onAppear {
             model.refreshStatus()
+            if profiles?.shouldOfferGuide == true && model.canChangeProfile && guide == nil {
+                guide = .route
+            }
             editingBypassHosts = model.bypassHosts == nil
             showingAdvancedSettings = editingBypassHosts
+        }
+        .onChange(of: model.keepsLauncherOpen) { _, active in
+            if active { guide = nil }
+        }
+        .onChange(of: model.proxyPort) { _, port in
+            if guide != nil && port != nil { guide = .check }
         }
         .alert(tr("Забыть профиль на этом Mac?", "Forget this profile on this Mac?"), isPresented: Binding(
             get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }
@@ -330,6 +364,10 @@ struct LauncherView: View {
                         isExpanded: $showingAdvancedSettings) {
             VStack(alignment: .leading, spacing: 12) {
                 LanguagePicker()
+                Button(tr("Мастер подключения", "Connection guide")) { guide = .route }
+                    .disabled(!model.canChangeProfile)
+                TransferPanel(model: model)
+                Divider()
                 StartupSettings(model: model)
                 Divider()
                 ReconnectSettings(model: model)

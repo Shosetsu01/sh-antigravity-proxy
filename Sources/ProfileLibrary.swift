@@ -59,6 +59,15 @@ final class ProfileLibrary {
         }
     }
 
+    var shouldOfferGuide: Bool {
+        let existing = [Self.key, "verifiedPrimary", SavedVPS.defaultsKey, "activeProxyMode",
+                        "savedManagedProxyKinds", "sshProfileName", "localProxyPort", "connectAtStartup",
+                        LauncherModel.bypassHostsKey]
+        return !root.bool(forKey: "setupGuideDismissed") && !existing.contains { root.object(forKey: $0) != nil }
+    }
+
+    func dismissGuide() { root.set(true, forKey: "setupGuideDismissed") }
+
     private func persist() {
         if let data = try? JSONEncoder().encode(catalog) { root.set(data, forKey: Self.key) }
     }

@@ -38,6 +38,20 @@ enum LauncherLayoutChecks {
                 let picker = try frame(of: "launcher-language", in: host)
                 precondition(viewport.contains(picker))
             }
+            try withWindow(content: TransferPanel(model: model).padding(16), size: narrow) { window, host in
+                let viewport = window.contentRect(forFrameRect: window.frame)
+                for id in ["export-settings", "import-settings"] {
+                    let rect = try frame(of: id, in: host)
+                    precondition(viewport.contains(rect))
+                }
+            }
+            for step in SetupStage.allCases {
+                let actions = GuideActions(model: model, stage: .constant(step), finish: {})
+                try withWindow(content: actions.padding(16), size: narrow) { window, host in
+                    let rect = try frame(of: "guide-next", in: host)
+                    precondition(window.contentRect(forFrameRect: window.frame).contains(rect))
+                }
+            }
             let profiles = ProfileLibrary(root: defaults)
             try withWindow(content: ProfileControls(profiles: profiles).padding(12), size: narrow) { window, host in
                 let viewport = window.contentRect(forFrameRect: window.frame)

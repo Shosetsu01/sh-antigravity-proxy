@@ -32,6 +32,12 @@ An `OK` result confirms the download matches the published checksum. If verifica
 
 </details>
 
+## First connection in 1.15.0-dev
+
+On first launch the preview explains the route, opens connection settings and offers an HTTPS check. Start the editor separately. You can close the guide and reopen it under **Advanced → Connection guide**.
+
+**Advanced → Transfer settings** saves automatic retries, retry count, quick launch, window hiding and disconnect on exit to JSON. On the other Mac, select a profile, disconnect, click **Import** and review the settings before applying them. Addresses, passwords, keys, bypass rules and automatic startup stay on the original Mac.
+
 ## Language
 
 The launcher follows the order in **System Settings → General → Language & Region**. It uses the first supported language, English or Russian, and defaults to English if neither appears.

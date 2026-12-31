@@ -6,7 +6,7 @@
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 1.12.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.12.0/Antigravity-Proxy-1.12.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 1.13.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.13.0/Antigravity-Proxy-1.13.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 Installation
 ------------
@@ -22,10 +22,10 @@ Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update 
 <details>
 <summary>Verify the download (optional)</summary>
 
-Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.12.0/Antigravity-Proxy-1.12.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v1.13.0/Antigravity-Proxy-1.13.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-1.12.0.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-1.13.0.dmg.sha256
 ```
 
 An `OK` result confirms the download matches the published checksum. If verification fails, do not open the DMG.
@@ -43,7 +43,7 @@ Choose **Advanced → Language → System default / Русский / English**. 
 These options are independent and off by default. Find them under **Advanced**.
 
 1. **Open launcher at login.** Move the app to Applications first. If macOS requires approval, use **Open Login Items**.
-2. **Connect when the launcher opens.** Connect the primary profile manually at least once in 1.12.0. Changing the address, port or SSH key path requires another manual connection. For password authentication, save your password in Keychain. The launcher waits if macOS reports no network path. Reopening its window does not trigger a new connection.
+2. **Connect when the launcher opens.** Connect the primary profile manually at least once in 1.12.0 or later. Changing the address, port or SSH key path requires another manual connection. For password authentication, save your password in Keychain. The launcher waits if macOS reports no network path. Reopening its window does not trigger a new connection.
 3. **Launch Antigravity after connecting.** **Connect and launch** checks the route first, including configured fallbacks. An editor that is already running is left alone.
 4. **Hide window after launching Antigravity.** Use the menu bar or Dock to reopen it.
 5. **Disconnect proxy when Antigravity quits.** The launcher stops its own tunnel when the tracked session ends. External SOCKS5 processes keep running.
@@ -115,7 +115,7 @@ The top of the window shows uploaded and downloaded data in decimal MB (1 MB = 1
 
 Quitting the editor preserves the current totals. On disconnect or interruption, counters freeze until the next successful connection resets them. Statistics live in memory. In narrow windows, counters wrap onto two rows and the form scrolls while controls stay at the bottom.
 
-## Diagnostics in the 1.13.0 preview
+## Diagnostics
 
 Open **Diagnostics** and click **Test connection** with a proxy connected. The launcher checks the transport, SOCKS5 handshake, HTTP CONNECT and HTTPS. It uses the existing SSH session to confirm login without requesting credentials again. CONNECT can succeed even if TLS or the HTTPS response fails.
 

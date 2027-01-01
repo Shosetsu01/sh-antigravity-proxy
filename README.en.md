@@ -1,19 +1,21 @@
 [Русский](README.md) · **English**
 
-# SH Antigravity Proxy
+# SH Gravity Proxy
 
 [Author · @Shosetsu01](https://github.com/Shosetsu01) · [MIT](LICENSE) · macOS 14+ · Apple Silicon · Swift 6 · [Roadmap (Russian)](ROADMAP.md)
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 2.3.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.3.0/Antigravity-Proxy-2.3.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 2.4.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.4.0/Antigravity-Proxy-2.4.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
 
 Installation
 ------------
 
+Already using Antigravity Proxy? [Upgrade the existing copy](#upgrading-to-sh-gravity-proxy) to avoid installing a second launcher.
+
 1. Download the **DMG** using the link above.
-2. Open it and drag **Antigravity Proxy** into **Applications**.
-3. Launch **Antigravity Proxy** from **Applications**.
+2. Open it and drag **SH Gravity Proxy** into **Applications**.
+3. Launch **SH Gravity Proxy** from **Applications**.
 
 Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update is available, end your session, disconnect the proxy and click **Update**.
 
@@ -22,15 +24,19 @@ Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update 
 <details>
 <summary>Verify the download (optional)</summary>
 
-Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.3.0/Antigravity-Proxy-2.3.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.4.0/Antigravity-Proxy-2.4.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
-shasum -a 256 -c Antigravity-Proxy-2.3.0.dmg.sha256
+shasum -a 256 -c Antigravity-Proxy-2.4.0.dmg.sha256
 ```
 
 An `OK` result confirms the download matches the published checksum. If verification fails, do not open the DMG.
 
 </details>
+
+## Upgrading to SH Gravity Proxy
+
+If you already use Antigravity Proxy, update it via Advanced → Check Now. Sparkle and `./build.sh --install` may retain the previous filename. Check the name and version in the window. Keep only one copy. For a manual upgrade, quit the editor and launcher, rename the old launcher to `SH Gravity Proxy.app`, then replace it with the app from the DMG. Leave the Google editor unchanged.
 
 ## Menu and settings in 2.0.2
 
@@ -42,7 +48,7 @@ To reorder profiles without dragging, open **Priority and availability** and cho
 
 ## Interface in 2.0
 
-The window and menu use the duck and rainbow from the app icon. In the menu bar a circle beside the duck means disconnected, three dots mean connecting, a checkmark means connected, a slash means waiting for the network and an exclamation mark indicates an error. Click the icon for details.
+The window and menu use the duck from the app icon. In the menu bar a circle beside the duck means disconnected, three dots mean connecting, a checkmark means connected, a slash means waiting for the network and an exclamation mark indicates an error. Click the icon for details.
 
 Controls wrap on narrow windows. On macOS 26 and later the profile bar and primary actions use Liquid Glass. Earlier systems and Macs with Reduce Transparency or Increase Contrast enabled use standard controls.
 
@@ -95,7 +101,7 @@ After your Mac wakes up, the launcher checks the active connection on the next m
 ## Quick start
 
 1. Install [Antigravity](https://antigravity.google/download) in Applications and quit it completely.
-2. Open **Antigravity Proxy** from Applications.
+2. Open **SH Gravity Proxy** from Applications.
 3. Choose a connection below. For password-based SSH, enter your VPS address, port, username and password. On first connection, compare the host key fingerprint with the one in your provider’s console.
 4. Click **Connect proxy**. Once the route passes verification, click **Launch via proxy**.
 5. When finished, save your work, click **Quit Antigravity**, then **Disconnect proxy**.
@@ -209,14 +215,14 @@ The launcher blocks quitting while a session is open. **Quit Antigravity** reque
 
 ## Microphone
 
-When you first use dictation or voice mode, macOS may request microphone access for Antigravity Proxy because it launched the editor. Manage access in System Settings → Privacy & Security → Microphone. Antigravity handles audio capture.
+When you first use dictation or voice mode, macOS may request microphone access for SH Gravity Proxy because it launched the editor. Manage access in System Settings → Privacy & Security → Microphone. Antigravity handles audio capture.
 
 ## Building from source
 
 Use the full Xcode installation with Icon Composer support. On first build, the script downloads official clients from GitHub and verifies pinned SHA-256 digests. Both clients ship in the Apple Silicon DMG. Run either command from the repository root.
 
 - `./build.sh` builds and verifies `dist/Antigravity-Proxy.dmg`.
-- `./build.sh --install` also installs or updates `Antigravity Proxy.app` in `/Applications`. Reopen the launcher to use the new build. Set `ANTIGRAVITY_PROXY_INSTALL_DIR` to test installation in another existing directory.
+- `./build.sh --install` also installs or updates `SH Gravity Proxy.app` in `/Applications`. Reopen the launcher to use the new build. Set `ANTIGRAVITY_PROXY_INSTALL_DIR` to test installation in another existing directory.
 
 Application sources live in `Sources/`. The build verifies the pinned SHA-256 of Sparkle. After building, run `bash Tests/test_update.sh` to test replacement and relaunch on an isolated copy. macOS may ask for Keychain access again after an ad-hoc rebuild.
 
@@ -232,7 +238,7 @@ The build runs Swift routing and connection counter checks and verifies the app 
 
 - After building, run `.build.noindex/ProxyTransportTests profile-keychain-checks` to test two temporary profiles sharing a login and host. This creates and removes only test Keychain entries.
 - After building, run `python3 Tests/test_proxy_transport.py` for routing, interruption, child process suspension, reconnection and shutdown. Add `--chromium` for domain tests in a temporary Chrome profile, `--ssh` for real SSH process failure against a local server with temporary keys, or `--layout` for narrow and standard windows in a macOS desktop session.
-- After installation, run `python3 Tests/test_bundle.py "/Applications/Antigravity Proxy.app"` for SOCKS5 startup, process cleanup and a temporary local Hysteria server.
+- After installation, run `python3 Tests/test_bundle.py "/Applications/SH Gravity Proxy.app"` for SOCKS5 startup, process cleanup and a temporary local Hysteria server. If the installer kept the old filename, use the path it printed.
 - Run `bash Tests/test_vps_scripts.sh` for server tests with simulated services, downloads and sockets. Use a separate Ubuntu test machine for live installation checks.
 
 ## Trust and distribution

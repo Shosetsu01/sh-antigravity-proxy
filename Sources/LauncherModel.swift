@@ -1246,7 +1246,7 @@ final class LauncherModel {
         NSApp.requestUserAttention(.informationalRequest)
         let content = UNMutableNotificationContent()
         content.categoryIdentifier = LauncherLifecycle.lossCategory
-        content.title = tr("Antigravity Proxy потерял соединение", "Antigravity Proxy lost its connection")
+        content.title = LauncherVersion.name + tr(" потерял соединение", " lost its connection")
         content.body = message
         content.sound = .default
         let request = UNNotificationRequest(identifier: "proxy-interrupted", content: content, trigger: nil)

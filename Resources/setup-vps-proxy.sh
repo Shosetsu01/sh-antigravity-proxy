@@ -244,7 +244,7 @@ else
     install -m 0755 "$work/asset" "$root/proxy"
     secret=$(openssl rand -base64 24) || fail configure
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -pkeyopt ec_param_enc:named_curve \
-        -sha256 -nodes -days 3650 -subj '/CN=Antigravity Proxy VPS' -keyout "$root/server.key" -out "$root/server.crt" >/dev/null 2>&1 || fail certificate
+        -sha256 -nodes -days 3650 -subj '/CN=SH Gravity Proxy VPS' -keyout "$root/server.key" -out "$root/server.crt" >/dev/null 2>&1 || fail certificate
     fingerprint=$(openssl x509 -in "$root/server.crt" -noout -fingerprint -sha256) || fail certificate
     fingerprint=${fingerprint#*=}
     write_config > "$root/$config"
@@ -263,7 +263,7 @@ stage start
 created_unit=1
 cat > "$unit_file" <<EOF
 [Unit]
-Description=Antigravity Proxy ($kind)
+Description=SH Gravity Proxy ($kind)
 After=network.target
 
 [Service]

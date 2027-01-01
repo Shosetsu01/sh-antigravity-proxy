@@ -102,9 +102,9 @@ struct ProxyLauncherApp: App {
             let state = model.menuState
             Image(nsImage: state.icon)
                 .renderingMode(.template)
-                .accessibilityLabel("Antigravity Proxy")
+                .accessibilityLabel(Text(verbatim: LauncherVersion.name))
                 .accessibilityValue(state.title)
-                .help("Antigravity Proxy · " + state.title)
+                .help(LauncherVersion.name + " · " + state.title)
         }
         .menuBarExtraStyle(.window)
     }

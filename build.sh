@@ -40,7 +40,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-app_name='Antigravity Proxy'
+app_name=$(/usr/bin/plutil -extract CFBundleName raw -o - "$plist")
 app="$build_dir/payload/$app_name.app"
 assets="$build_dir/assets"
 module_cache="$build_root/module-cache"
@@ -125,9 +125,18 @@ if [[ ${1-} == --install ]]; then
     install_stage=$(mktemp -d "$install_dir/.antigravity-proxy.XXXXXX")
     staged_app="$install_stage/$app_name.app"
     installed_app="$install_dir/$app_name.app"
+    # Update the existing path so pinned shortcuts keep working after the rename.
+    legacy_app="$install_dir/Antigravity Proxy.app"
+    if [[ -e "$legacy_app" || -L "$legacy_app" ]]; then
+        if [[ -e "$installed_app" || -L "$installed_app" ]]; then
+            echo "Найдены обе копии лаунчера. Оставь одну перед обновлением." >&2
+            exit 1
+        fi
+        installed_app="$legacy_app"
+    fi
     /usr/bin/ditto "$app" "$staged_app"
     /usr/bin/codesign --verify --deep --strict "$staged_app"
     /usr/bin/xcrun swift -module-cache-path "$module_cache" "$repo_dir/scripts/install.swift" \
         "$staged_app" "$installed_app"
-    printf 'Приложение установлено\n%s\nДля новой версии открой Antigravity Proxy заново.\n' "$installed_app"
+    printf 'Приложение установлено\n%s\nДля новой версии открой SH Gravity Proxy заново.\n' "$installed_app"
 fi

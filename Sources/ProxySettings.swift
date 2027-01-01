@@ -24,6 +24,15 @@ struct SavedVPS: Codable {
     }
 }
 
+// Keep the service and account stable across renames. Refresh the label only when saving.
+private func storeSecret(_ data: Data, label: String, matching query: [String: Any]) -> OSStatus {
+    let values: [String: Any] = [kSecValueData as String: data, kSecAttrLabel as String: label]
+    let item = query.merging(values) { _, value in value }
+    let status = SecItemAdd(item as CFDictionary, nil)
+    guard status == errSecDuplicateItem else { return status }
+    return SecItemUpdate(query as CFDictionary, values as CFDictionary)
+}
+
 actor VPSKeychain {
     private let suffix: String
     init(scope: UUID? = nil) { suffix = scope.map { "." + $0.uuidString } ?? "" }
@@ -61,13 +70,8 @@ actor VPSKeychain {
 
     func save(_ password: String, for profile: VPSProfile) throws {
         let data = try JSONEncoder().encode(Entry(profile: profile, password: password))
-        var item = query
-        item[kSecValueData as String] = data
-        item[kSecAttrLabel as String] = tr("Antigravity Proxy — пароль VPS", "Antigravity Proxy — VPS password")
-        var status = SecItemAdd(item as CFDictionary, nil)
-        if status == errSecDuplicateItem {
-            status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        }
+        let label = LauncherVersion.name + tr(" — пароль VPS", " — VPS password")
+        let status = storeSecret(data, label: label, matching: query)
         guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 
@@ -113,13 +117,8 @@ actor ManagedProxyKeychain: ManagedProxyStore {
     func save(_ profile: RemoteProxyProfile) throws {
         let attributes = query(for: profile.kind)
         let data = try JSONEncoder().encode(profile)
-        var item = attributes
-        item[kSecValueData as String] = data
-        item[kSecAttrLabel as String] = "Antigravity Proxy — " + profile.kind.title
-        var status = SecItemAdd(item as CFDictionary, nil)
-        if status == errSecDuplicateItem {
-            status = SecItemUpdate(attributes as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        }
+        let label = LauncherVersion.name + " — " + profile.kind.title
+        let status = storeSecret(data, label: label, matching: attributes)
         guard status == errSecSuccess else { throw StorageError() }
     }
 

@@ -34,6 +34,6 @@ if lstat(installed.path, &installedInfo) == 0 {
 }
 
 guard renamex_np(staged.path, installed.path, renameFlags) == 0 else {
-    perror("Не удалось установить Antigravity Proxy")
+    perror("Не удалось установить SH Gravity Proxy")
     exit(EXIT_FAILURE)
 }

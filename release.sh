@@ -61,7 +61,7 @@ echo "Verified release files: $out"
 notes=(--generate-notes)
 if [[ -f "docs/releases/$version.md" ]]; then notes=(--notes-file "docs/releases/$version.md"); fi
 git push origin "$commit:refs/heads/main"
-gh release create "$tag" --repo "$repo" --draft --target "$commit" --title "SH Antigravity Proxy $version" \
+gh release create "$tag" --repo "$repo" --draft --target "$commit" --title "$(plutil -extract CFBundleName raw Resources/Info.plist) $version" \
     "${notes[@]}" "$out/$file" "$out/$file.sha256" "$out/appcast.xml"
 id=$(gh release view "$tag" --repo "$repo" --json databaseId --jq .databaseId)
 for asset in "$file" "$file.sha256" appcast.xml; do

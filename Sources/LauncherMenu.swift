@@ -34,7 +34,8 @@ extension LauncherModel {
 
 enum LauncherVersion {
     static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
-    static let title = "Antigravity Proxy · " + current
+    static let name = "SH Gravity Proxy"
+    static let title = name + " · " + current
 }
 
 struct LauncherMenu: View {

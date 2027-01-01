@@ -27,10 +27,15 @@ enum ProfileKeychainChecks {
         }
         do {
             for (id, value) in [(east, first), (west, second)] {
+                // Exercise updates as well as inserts after a change of display name.
+                try await VPSKeychain(scope: id).save(UUID().uuidString, for: server)
                 try await VPSKeychain(scope: id).save(value, for: server)
                 for kind in ManagedProxyKind.allCases {
                     let profile = RemoteProxyProfile(kind: kind, host: server.address, port: 443, secret: value, fingerprint: nil)
-                    try await ManagedProxyKeychain(scope: id).save(profile)
+                    let store = ManagedProxyKeychain(scope: id)
+                    try await store.save(RemoteProxyProfile(kind: kind, host: server.address, port: 443,
+                                                            secret: UUID().uuidString, fingerprint: nil))
+                    try await store.save(profile)
                 }
             }
             library.model.quickLaunch = true

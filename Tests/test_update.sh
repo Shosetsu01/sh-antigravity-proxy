@@ -12,11 +12,13 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir "$work"/{feed,install,payload}
-app="$work/install/UpdateProbe.app"
-target="$work/payload/UpdateProbe.app"
+oldName="UpdateProbe Legacy"
+newName="UpdateProbe Gravity"
+app="$work/install/$oldName.app"
+target="$work/payload/$newName.app"
 hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$work/mount" dist/Antigravity-Proxy.dmg
 mounted=1
-ditto "$work/mount/Antigravity Proxy.app" "$app"
+ditto "$work/mount/SH Gravity Proxy.app" "$app"
 hdiutil detach "$work/mount"
 mounted=
 chmod -R u+w "$app"
@@ -40,7 +42,10 @@ base="http://127.0.0.1:$(cat port)/"
 identifier="local.update-probe.$(uuidgen)"
 info="$app/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string "$identifier" "$info"
-plutil -replace CFBundleName -string UpdateProbe "$info"
+plutil -replace CFBundleName -string "$oldName" "$info"
+if plutil -extract CFBundleDisplayName raw "$info" >/dev/null 2>&1; then
+    plutil -remove CFBundleDisplayName "$info"
+fi
 plutil -replace SUPublicEDKey -string "$public" "$info"
 plutil -replace SUFeedURL -string "${base}appcast.xml" "$info"
 targetBuild=$(plutil -extract CFBundleVersion raw "$info")
@@ -50,6 +55,8 @@ plutil -replace CFBundleVersion -string "$sourceBuild" "$info"
 plutil -replace CFBundleShortVersionString -string 1.15.0 "$info"
 codesign --force --sign - "$app"
 ditto "$app" "$target"
+plutil -replace CFBundleName -string "$newName" "$target/Contents/Info.plist"
+plutil -insert CFBundleDisplayName -string "$newName" "$target/Contents/Info.plist"
 plutil -insert UpdateProbeTarget -bool YES "$target/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$targetBuild" "$target/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$targetVersion" "$target/Contents/Info.plist"
@@ -66,15 +73,26 @@ attempt() {
     if [[ ! -s install/result ]]; then kill "$pid" 2>/dev/null || true; echo "Update timed out"; exit 1; fi
     cat install/result; echo
     wait "$pid" || true
+    # Sparkle may retain the original installation path. Never leave two copies.
+    local installed=("$work/install/"*.app)
+    [[ ${#installed[@]} == 1 && -d ${installed[0]} ]]
+    updatedApp=${installed[0]}
+    local installedInfo="$updatedApp/Contents/Info.plist"
+    [[ $(plutil -extract CFBundleIdentifier raw "$installedInfo") == "$identifier" ]]
     if [[ $1 == reject ]]; then
         grep -Fq -e "Ошибка обновления ($2)" -e "Update error ($2)" install/result
+        [[ "$updatedApp" == "$app" && $(plutil -extract CFBundleName raw "$info") == "$oldName" ]]
         [[ $(plutil -extract CFBundleVersion raw "$info") == "$sourceBuild" ]]
     else
         grep -q '^restarted ' install/result
         [[ $(cat install/result) != "restarted $pid" ]]
-        [[ $(plutil -extract CFBundleVersion raw "$info") == "$targetBuild" ]]
+        [[ "$updatedApp" == "$app" || "$updatedApp" == "$work/install/$newName.app" ]]
+        [[ $(plutil -extract CFBundleName raw "$installedInfo") == "$newName" ]]
+        [[ $(plutil -extract CFBundleDisplayName raw "$installedInfo") == "$newName" ]]
+        [[ $(plutil -extract CFBundleVersion raw "$installedInfo") == "$targetBuild" ]]
+        echo "Updated bundle: ${updatedApp##*/}"
     fi
-    codesign --verify --deep --strict "$app"
+    codesign --verify --deep --strict "$updatedApp"
 }
 "$app/Contents/MacOS/AntigravityProxy" seed
 echo 'Tampered feed'
@@ -88,9 +106,10 @@ python3 -c 'with open("feed/test.dmg", "r+b") as image:
     image.write(bytes([first ^ 1]))'
 attempt reject 4005
 cp original.dmg feed/test.dmg
-for version in 1.15.0 2.0.0-dev 2.0.0 2.0.1 2.0.2 2.1.0 2.2.0; do
+for version in 1.15.0 2.0.0-dev 2.0.0 2.0.1 2.0.2 2.1.0 2.2.0 2.3.0; do
     if [[ $version != 1.15.0 ]]; then
         case "$version" in
+            2.3.0) sourceBuild=29 ;;
             2.2.0) sourceBuild=28 ;;
             2.1.0) sourceBuild=27 ;;
             2.0.2) sourceBuild=26 ;;
@@ -106,7 +125,7 @@ for version in 1.15.0 2.0.0-dev 2.0.0 2.0.1 2.0.2 2.1.0 2.2.0; do
     echo "Sparkle fixture $version ($sourceBuild) -> $targetVersion ($targetBuild)"
     ditto "$app" "$work/rollback.app"
     attempt install
-    mv "$app" "$work/updated-$version.app"
+    mv "$updatedApp" "$work/updated-$version.app"
     mv "$work/rollback.app" "$app"
     codesign --verify --deep --strict "$app"
     "$app/Contents/MacOS/AntigravityProxy" verify-rollback

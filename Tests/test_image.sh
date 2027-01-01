@@ -6,7 +6,14 @@ mount=$(mktemp -d "$PWD/.build.noindex/mounted.XXXXXX")
 hdiutil verify -quiet "$image"
 hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mount" "$image"
 trap 'hdiutil detach "$mount"' EXIT
-app="$mount/Antigravity Proxy.app"
+app="$mount/SH Gravity Proxy.app"
+info="$app/Contents/Info.plist"
+for key in CFBundleName CFBundleDisplayName; do
+    [[ $(plutil -extract "$key" raw "$info") == "SH Gravity Proxy" ]]
+done
+[[ $(plutil -extract CFBundleIdentifier raw "$info") == local.antigravity-proxy.launcher ]]
+[[ $(plutil -extract CFBundleExecutable raw "$info") == AntigravityProxy ]]
+test -s "$app/Contents/Resources/Assets.car"
 codesign --verify --deep --strict "$app"
 test -s "$app/Contents/Resources/AppIcon.icns"
 cmp Resources/Info.plist "$app/Contents/Info.plist"

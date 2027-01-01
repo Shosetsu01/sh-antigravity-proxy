@@ -44,7 +44,7 @@ final class SessionDiagnostics {
 
     // Only closed enums and numeric measurements can reach the clipboard.
     var report: String {
-        var lines = ["SH Antigravity Proxy", tr("Восстановлений", "Recoveries") + " · \(recoveries)"]
+        var lines = [LauncherVersion.name, tr("Восстановлений", "Recoveries") + " · \(recoveries)"]
         if let latencyMS { lines.append("HTTPS · \(latencyMS) ms") }
         if let result {
             lines += result.rows.map { $0.0 + " · " + $0.1.title }

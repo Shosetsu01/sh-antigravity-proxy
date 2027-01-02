@@ -57,6 +57,8 @@ codesign --force --sign - "$app"
 ditto "$app" "$target"
 plutil -replace CFBundleName -string "$newName" "$target/Contents/Info.plist"
 plutil -insert CFBundleDisplayName -string "$newName" "$target/Contents/Info.plist"
+# The installed client must use the new feed after the repository move.
+plutil -replace SUFeedURL -string "${base}new/appcast.xml" "$target/Contents/Info.plist"
 plutil -insert UpdateProbeTarget -bool YES "$target/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$targetBuild" "$target/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$targetVersion" "$target/Contents/Info.plist"
@@ -90,6 +92,7 @@ attempt() {
         [[ $(plutil -extract CFBundleName raw "$installedInfo") == "$newName" ]]
         [[ $(plutil -extract CFBundleDisplayName raw "$installedInfo") == "$newName" ]]
         [[ $(plutil -extract CFBundleVersion raw "$installedInfo") == "$targetBuild" ]]
+        [[ $(plutil -extract SUFeedURL raw "$installedInfo") == "${base}new/appcast.xml" ]]
         echo "Updated bundle: ${updatedApp##*/}"
     fi
     codesign --verify --deep --strict "$updatedApp"
@@ -106,9 +109,10 @@ python3 -c 'with open("feed/test.dmg", "r+b") as image:
     image.write(bytes([first ^ 1]))'
 attempt reject 4005
 cp original.dmg feed/test.dmg
-for version in 1.15.0 2.0.0-dev 2.0.0 2.0.1 2.0.2 2.1.0 2.2.0 2.3.0; do
+for version in 1.15.0 2.0.0-dev 2.0.0 2.0.1 2.0.2 2.1.0 2.2.0 2.3.0 2.4.0; do
     if [[ $version != 1.15.0 ]]; then
         case "$version" in
+            2.4.0) sourceBuild=30 ;;
             2.3.0) sourceBuild=29 ;;
             2.2.0) sourceBuild=28 ;;
             2.1.0) sourceBuild=27 ;;

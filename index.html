@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>SH Gravity Proxy · Свой прокси для Google Antigravity на Mac</title>
+<link rel="icon" type="image/png" href="gravity.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <strong><img class="logo" src="gravity.png" alt=""> SH Gravity Proxy</strong>
+  <nav><a href="#help">Как работает</a><a href="https://github.com/Shosetsu01/sh-antigravity-proxy">GitHub</a><a hreflang="en" lang="en" href="en.html" aria-label="English">EN</a></nav>
+</header>
+<main>
+<section class="hero">
+  <div class="copy">
+    <h1>Свой прокси<br>для редактора</h1>
+    <p>Запускайте Google Antigravity через свой сервер. Следите за соединением и расходом трафика в строке меню Mac. Остальные приложения сохраняют привычные настройки сети.</p>
+    <a class="download" href="https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.4.0/Antigravity-Proxy-2.4.0.dmg"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Скачать для Mac</a>
+    <small>SH Gravity Proxy 2.4.0 · macOS 14+ · Apple Silicon</small>
+    <small>Сборка без нотариализации Apple. <a href="https://github.com/Shosetsu01/sh-antigravity-proxy/releases/tag/v2.4.0">О&nbsp;релизе</a></small>
+  </div>
+  <figure>
+    <div class="pond">
+      <div class="panel">
+        <div class="bar"><img class="logo" src="gravity.png" alt=""> SH Gravity Proxy <span>09:41</span></div>
+        <div class="state normal"><b>Основной · SSH</b><em>Подключён</em></div>
+        <div class="state loss"><b>Связь потеряна</b><em>Пауза</em></div>
+        <div class="state reserve"><b>Резерв · Hysteria 2</b><em>Подключён</em></div>
+        <div class="stats"><div>Отправлено<strong>↑ 18 МБ</strong></div><div>Получено<strong>↓ 76 МБ</strong></div><div>Время<strong>00:24:08</strong></div></div>
+      </div>
+    </div>
+    <figcaption>Пример работы с настроенным резервом</figcaption>
+    <fieldset><legend class="sr">Состояние соединения</legend>
+      <input type="radio" name="route" id="normal" checked><label for="normal">Основной</label>
+      <input type="radio" name="route" id="loss"><label for="loss">Обрыв</label>
+      <input type="radio" name="route" id="reserve"><label for="reserve">Резерв</label>
+    </fieldset>
+    <div class="explain" aria-live="polite">
+      <p class="normal">После проверки маршрута лаунчер открывает редактор.</p>
+      <p class="loss">Лаунчер обнаружил обрыв и приостановил сессию.</p>
+      <p class="reserve">Резерв прошёл проверку. Сессия продолжается.</p>
+    </div>
+  </figure>
+</section>
+<section class="faq" id="help">
+  <h2>Как это работает</h2>
+  <div>
+  <details><summary>Что нужно для запуска?</summary><p>Установите <a href="https://antigravity.google/download">Google Antigravity</a> отдельно. Откройте DMG, перенесите SH Gravity Proxy в «Программы» и подключите свой VPS по SSH или укажите локальный SOCKS5. Запускайте редактор из лаунчера. Если macOS блокирует приложение, доступна <a href="https://github.com/Shosetsu01/sh-antigravity-proxy#сборка-и-обновление">сборка из исходников</a>.</p></details>
+  <details><summary>Как обновиться и включить запуск в один клик?</summary><p>Уже установлен Antigravity Proxy? Выберите «Дополнительно → Проверить сейчас», чтобы обновить его без второй копии. В SH Gravity Proxy можно включить «Запуск в один клик» и «Закрывать лаунчер вместе с Antigravity».</p></details>
+  <details><summary>Что меняется на Mac?</summary><p>Лаунчер проверяет подпись Google и передаёт настройки прокси при запуске. Файлы редактора, системные DNS и сертификаты остаются без изменений. Установка резервных служб на VPS требует отдельного подтверждения.</p></details>
+  <details><summary>Что попадает в счётчик трафика?</summary><p>Счётчики учитывают данные, переданные через локальный прокси. Прямые подключения из списка исключений в них не входят. Программы, которые игнорируют настройки прокси, могут подключаться напрямую. Лаунчер не заменяет системный сетевой фильтр.</p></details>
+  <details><summary>Куда подключается лаунчер?</summary><p>Маршрут задаёте вы. Для проверки связи лаунчер обращается через прокси к connectivitycheck.gstatic.com, за обновлениями — к GitHub. Проверку обновлений можно отключить. Пароль VPS по желанию сохраняется в Связке ключей macOS.</p></details>
+  <details><summary>Меняются ли условия доступа к сервису?</summary><p>Нет. Лаунчер помогает управлять сетевым маршрутом. Он не меняет права аккаунта и не предназначен для обхода ограничений доступа. Используйте сервис в соответствии с <a href="https://antigravity.google/terms/">условиями Google Antigravity</a> и правилами своей сети.</p></details>
+  </div>
+</section>
+</main>
+<footer><div><strong><img class="logo" src="gravity.png" alt=""> SH Gravity Proxy</strong><p>Независимый некоммерческий проект для сообщества. Автор не связан с Google. Исходный код лаунчера открыт по лицензии MIT.</p></div>
+<nav><a href="https://github.com/Shosetsu01/sh-antigravity-proxy/blob/main/LICENSE">MIT</a><a href="https://github.com/Shosetsu01/sh-antigravity-proxy/issues">Обсуждение</a><a href="https://github.com/Shosetsu01">@Shosetsu01</a></nav></footer>
+</body></html>

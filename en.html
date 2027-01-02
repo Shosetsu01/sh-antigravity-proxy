@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>SH Gravity Proxy · Your own proxy for Google Antigravity on Mac</title>
+<link rel="icon" type="image/png" href="gravity.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <strong><img class="logo" src="gravity.png" alt=""> SH Gravity Proxy</strong>
+  <nav><a href="#help">How it works</a><a href="https://github.com/Shosetsu01/sh-antigravity-proxy">GitHub</a><a hreflang="ru" lang="ru" href="index.html" aria-label="Русский">RU</a></nav>
+</header>
+<main>
+<section class="hero">
+  <div class="copy">
+    <h1>Your proxy.<br>Your editor.</h1>
+    <p>Launch Google Antigravity through your own server. Track the connection and data usage from the Mac menu bar. Other apps keep their usual network settings.</p>
+    <a class="download" href="https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.4.0/Antigravity-Proxy-2.4.0.dmg"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download for Mac</a>
+    <small>SH Gravity Proxy 2.4.0 · macOS 14+ · Apple Silicon</small>
+    <small>This build is not notarized by Apple. <a href="https://github.com/Shosetsu01/sh-antigravity-proxy/releases/tag/v2.4.0">Release notes</a></small>
+  </div>
+  <figure>
+    <div class="pond">
+      <div class="panel">
+        <div class="bar"><img class="logo" src="gravity.png" alt=""> SH Gravity Proxy <span>09:41</span></div>
+        <div class="state normal"><b>Primary · SSH</b><em>Connected</em></div>
+        <div class="state loss"><b>Connection lost</b><em>Paused</em></div>
+        <div class="state reserve"><b>Backup · Hysteria 2</b><em>Connected</em></div>
+        <div class="stats"><div>Sent<strong>↑ 18 MB</strong></div><div>Received<strong>↓ 76 MB</strong></div><div>Time<strong>00:24:08</strong></div></div>
+      </div>
+    </div>
+    <figcaption>Example with a configured backup</figcaption>
+    <fieldset><legend class="sr">Connection state</legend>
+      <input type="radio" name="route" id="normal" checked><label for="normal">Primary</label>
+      <input type="radio" name="route" id="loss"><label for="loss">Drop</label>
+      <input type="radio" name="route" id="reserve"><label for="reserve">Backup</label>
+    </fieldset>
+    <div class="explain" aria-live="polite">
+      <p class="normal">The launcher verifies the route before opening the editor.</p>
+      <p class="loss">The launcher detected a drop and paused the session.</p>
+      <p class="reserve">The backup passed the check. The session resumes.</p>
+    </div>
+  </figure>
+</section>
+<section class="faq" id="help">
+  <h2>How it works</h2>
+  <div>
+  <details><summary>What do I need?</summary><p>Install <a href="https://antigravity.google/download">Google Antigravity</a> separately. Drag SH Gravity Proxy from the DMG to Applications. Connect your VPS over SSH or select a local SOCKS5 proxy. Start the editor from the launcher. If macOS blocks the app, you can <a href="https://github.com/Shosetsu01/sh-antigravity-proxy/blob/main/README.en.md">build from source</a>.</p></details>
+  <details><summary>How do I upgrade and enable one-click launch?</summary><p>Already using Antigravity Proxy? Choose Advanced → Check now to update your existing copy. In SH Gravity Proxy you can enable One-click launch and Quit launcher when Antigravity quits.</p></details>
+  <details><summary>What changes on my Mac?</summary><p>The launcher checks Google’s signature and passes proxy settings at startup. It leaves editor files, system DNS and certificates unchanged. Installing backup services on your VPS requires separate confirmation.</p></details>
+  <details><summary>What do the counters measure?</summary><p>Counters measure data relayed through the local proxy. Direct connections to excluded destinations are outside the totals. Software that ignores proxy settings can connect directly. The launcher is not a system firewall.</p></details>
+  <details><summary>Where does the launcher connect?</summary><p>You choose the route. The launcher checks connectivity through your proxy at connectivitycheck.gstatic.com and checks GitHub for updates. You can turn update checks off and choose whether to save your VPS password in macOS Keychain.</p></details>
+  <details><summary>Does this change service eligibility?</summary><p>No. This launcher manages network routing. It does not change account permissions and is not intended to bypass access restrictions. Follow the <a href="https://antigravity.google/terms/">Google Antigravity terms</a> and your network policies.</p></details>
+  </div>
+</section>
+</main>
+<footer><div><strong><img class="logo" src="gravity.png" alt=""> SH Gravity Proxy</strong><p>A free, noncommercial community project, independent of Google. Launcher source code is available under the MIT license.</p></div>
+<nav><a href="https://github.com/Shosetsu01/sh-antigravity-proxy/blob/main/LICENSE">MIT</a><a href="https://github.com/Shosetsu01/sh-antigravity-proxy/issues">Issues</a><a href="https://github.com/Shosetsu01">@Shosetsu01</a></nav></footer>
+</body></html>

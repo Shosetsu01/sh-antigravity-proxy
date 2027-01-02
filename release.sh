@@ -2,7 +2,8 @@
 # Publish only from the public checkout. Never push the private development history.
 set -euo pipefail
 cd "$(dirname "$0")"
-repo=Shosetsu01/sh-antigravity-proxy
+repo=Shosetsu01/sh-gravity-proxy
+# The Sparkle Keychain account predates the repository rename. Keep it for installed clients.
 account=sh-antigravity-proxy
 die() { echo "$*" >&2; exit 1; }
 [[ $# == 1 ]] || die 'Usage: ./release.sh 1.12.0'

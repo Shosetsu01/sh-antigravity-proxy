@@ -25,7 +25,7 @@
     <key>CFBundleVersion</key>
     <string>30</string>
     <key>SUFeedURL</key>
-    <string>https://github.com/Shosetsu01/sh-antigravity-proxy/releases/latest/download/appcast.xml</string>
+    <string>https://github.com/Shosetsu01/sh-gravity-proxy/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>sR/RNFep56xqZIJyY2t/oC7rERjbekPKBzW0bPEN5uE=</string>
     <key>SUEnableAutomaticChecks</key>

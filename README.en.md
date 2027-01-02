@@ -2,11 +2,11 @@
 
 # SH Gravity Proxy
 
-[Author · @Shosetsu01](https://github.com/Shosetsu01) · [MIT](LICENSE) · macOS 14+ · Apple Silicon · Swift 6 · [Roadmap (Russian)](ROADMAP.md)
+[Website](https://shosetsu01.github.io/sh-gravity-proxy/en.html) · [Author · @Shosetsu01](https://github.com/Shosetsu01) · [MIT](LICENSE) · macOS 14+ · Apple Silicon · Swift 6 · [Roadmap (Russian)](ROADMAP.md)
 
 **Run Google Antigravity through your own server while other apps keep their usual network routes.** For example, your work VPN can handle internal sites while the editor reaches external services through your VPS. Compatibility depends on your VPN policy.
 
-**[Download DMG 2.4.0 for Apple Silicon](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.4.0/Antigravity-Proxy-2.4.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-antigravity-proxy/releases)
+**[Download DMG 2.4.0 for Apple Silicon](https://github.com/Shosetsu01/sh-gravity-proxy/releases/download/v2.4.0/Antigravity-Proxy-2.4.0.dmg)** · [All releases](https://github.com/Shosetsu01/sh-gravity-proxy/releases)
 
 Installation
 ------------
@@ -24,7 +24,7 @@ Already running 1.11.0 or later? Go to **Advanced → Check now**. If an update 
 <details>
 <summary>Verify the download (optional)</summary>
 
-Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-antigravity-proxy/releases/download/v2.4.0/Antigravity-Proxy-2.4.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
+Before opening the DMG, save the [SHA-256 file](https://github.com/Shosetsu01/sh-gravity-proxy/releases/download/v2.4.0/Antigravity-Proxy-2.4.0.dmg.sha256) in the same folder. Open Terminal in that folder and run the following command.
 
 ```sh
 shasum -a 256 -c Antigravity-Proxy-2.4.0.dmg.sha256

@@ -211,10 +211,23 @@ final class LauncherModel {
     }
     var notice = ""
     var cleanupWarning: String?
+    var oneClick: Bool {
+        didSet {
+            defaults.set(oneClick, forKey: "oneClick")
+            if !startsAutomatically { startupPending = false }
+        }
+    }
+    var quitOnExit: Bool {
+        didSet { defaults.set(quitOnExit, forKey: "quitOnExit") }
+    }
+    private var automaticLaunchDisabled = false
+    var startsAutomatically: Bool { !automaticLaunchDisabled && (oneClick || connectAtStartup) }
+    @ObservationIgnored var sessionEnded: ((Bool) -> Void)?
+
     var connectAtStartup: Bool {
         didSet {
             defaults.set(connectAtStartup, forKey: "connectAtStartup")
-            if !connectAtStartup { startupPending = false }
+            if !startsAutomatically { startupPending = false }
         }
     }
     var hideAfterLaunch: Bool {
@@ -256,7 +269,7 @@ final class LauncherModel {
         didSet { defaults.set(quickLaunch, forKey: "quickLaunch") }
     }
     var offersQuickLaunch: Bool {
-        quickLaunch && interruption == nil && appInstalled && !appRunning && !keepsLauncherOpen && bypassHosts != nil
+        (quickLaunch || oneClick) && interruption == nil && appInstalled && !appRunning && !keepsLauncherOpen && bypassHosts != nil
     }
     var autoReconnectEnabled: Bool {
         didSet {
@@ -357,6 +370,8 @@ final class LauncherModel {
         probeDomain = defaults.string(forKey: "probeDomain") ?? ""
         strictBypass = defaults.bool(forKey: "strictBypass")
         bypassHostsText = defaults.string(forKey: Self.bypassHostsKey) ?? ""
+        oneClick = defaults.bool(forKey: "oneClick")
+        quitOnExit = defaults.bool(forKey: "quitOnExit")
         connectAtStartup = defaults.bool(forKey: "connectAtStartup")
         hideAfterLaunch = defaults.bool(forKey: "hideAfterLaunch")
         disconnectOnExit = defaults.bool(forKey: "disconnectOnExit")
@@ -672,10 +687,16 @@ final class LauncherModel {
 
     func skipStartup() { startupHandled = true }
 
+    func disableAutomaticLaunch() {
+        automaticLaunchDisabled = true
+        startupPending = false
+        skipStartup()
+    }
+
     func retireProfile() {
         monitoring?.cancel()
         monitoring = nil
-        startupHandled = true
+        disableAutomaticLaunch()
         ssh.password = ""
         shadowsocksLink = ""
         hysteriaLink = ""
@@ -707,9 +728,22 @@ final class LauncherModel {
     func runStartup() async {
         guard !startupHandled else { return }
         startupHandled = true
-        guard connectAtStartup else { return }
+        guard startsAutomatically else { return }
         startupPending = true
         await connectWhenReady()
+    }
+
+    func reopenFromDock() async {
+        refreshStatus()
+        guard !automaticLaunchDisabled, oneClick, !appRunning, !keepsLauncherOpen, !startupPending, !isBusy,
+              !isInstalling, !isUpdatingPasswordStorage, reconnectProgress == nil,
+              interruption == nil, !diagnostics.running else { return }
+        if proxyPort != nil {
+            await launch()
+        } else {
+            startupPending = true
+            await connectWhenReady()
+        }
     }
 
     private func connectWhenReady() async {
@@ -757,7 +791,7 @@ final class LauncherModel {
             router = nil
             sessionBypass = []
             if let sessionActivity { ProcessInfo.processInfo.endActivity(sessionActivity); self.sessionActivity = nil }
-            if disconnectOnExit {
+            if disconnectOnExit || quitOnExit {
                 cancelReconnect()
                 diagnostics.record(.disconnected)
                 stopOwnedProxy()
@@ -771,6 +805,8 @@ final class LauncherModel {
                 case let status: notice = tr("Antigravity завершился с кодом \(status).", "Antigravity exited with code \(status).")
                 }
             }
+            let clean = client.process.terminationReason == .exit && client.process.terminationStatus == 0
+            if quitOnExit || !clean { sessionEnded?(clean) }
         }
         refreshStatistics()
     }
@@ -1024,7 +1060,7 @@ final class LauncherModel {
             try await startClient(supervisor: supervisor, port: port, bypassHosts: bypassHosts)
             notice = tr("Запускаю Antigravity через локальный SOCKS5.", "Starting Antigravity through local SOCKS5.")
             refreshStatus()
-            if hideAfterLaunch && launchedHere { hideLauncher?() }
+            if (oneClick || hideAfterLaunch) && launchedHere { hideLauncher?() }
         } catch {
             notice = error.localizedDescription
         }

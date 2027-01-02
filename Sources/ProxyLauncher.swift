@@ -78,6 +78,7 @@ struct ProxyLauncherApp: App {
                 }
                 .modifier(LauncherDismissBehavior(locked: model.isInstalling || updates.installing))
                 .onAppear {
+                    lifecycle.updates = updates
                     lifecycle.openLauncher = { [openWindow] in openWindow(id: "launcher") }
                     profiles.didActivate = { [weak lifecycle = lifecycle, dismissWindow] current in
                         lifecycle?.model = current

@@ -18,18 +18,30 @@ struct StartupSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Button(tr("Открыть объекты входа", "Open Login Items")) { SMAppService.openSystemSettingsLoginItems() }
             }
-            SettingsSwitch(tr("Подключаться при запуске лаунчера", "Connect when the launcher opens"), isOn: $model.connectAtStartup)
-                .accessibilityIdentifier("connect-at-startup")
-            if model.connectAtStartup {
-                Text(tr("Используется последний проверенный основной профиль. После изменения адреса подключись вручную.", "Uses the last verified primary profile. Connect manually after changing the address."))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            SettingsSwitch(tr("Запускать Antigravity после подключения", "Launch Antigravity after connecting"), isOn: $model.quickLaunch)
+            SettingsSwitch(tr("Запуск в один клик", "One-click launch"), isOn: $model.oneClick)
                 .disabled(model.isBusy || model.reconnectProgress != nil)
-                .accessibilityIdentifier("quick-launch")
-            SettingsSwitch(tr("Скрывать окно после запуска Antigravity", "Hide window after launching Antigravity"), isOn: $model.hideAfterLaunch)
-            SettingsSwitch(tr("Отключать прокси при выходе из Antigravity", "Disconnect proxy when Antigravity quits"), isOn: $model.disconnectOnExit)
-                .accessibilityIdentifier("disconnect-on-exit")
+                .accessibilityIdentifier("one-click")
+            if model.oneClick {
+                Text(tr("Открой SH Gravity Proxy из Dock. После проверки профиля и маршрута откроется Antigravity, а окно лаунчера скроется. При автозапуске лаунчера редактор откроется и при входе в macOS.", "Open SH Gravity Proxy from the Dock. After checking the profile and route, it opens Antigravity and hides this window. Opening the launcher at login also starts the editor."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                SettingsSwitch(tr("Подключаться при запуске лаунчера", "Connect when the launcher opens"), isOn: $model.connectAtStartup)
+                    .accessibilityIdentifier("connect-at-startup")
+                if model.connectAtStartup {
+                    Text(tr("Используется последний проверенный основной профиль. После изменения адреса подключись вручную.", "Uses the last verified primary profile. Connect manually after changing the address."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                SettingsSwitch(tr("Запускать Antigravity после подключения", "Launch Antigravity after connecting"), isOn: $model.quickLaunch)
+                    .disabled(model.isBusy || model.reconnectProgress != nil)
+                    .accessibilityIdentifier("quick-launch")
+                SettingsSwitch(tr("Скрывать окно после запуска Antigravity", "Hide window after launching Antigravity"), isOn: $model.hideAfterLaunch)
+            }
+            SettingsSwitch(tr("Закрывать лаунчер вместе с Antigravity", "Quit launcher when Antigravity quits"), isOn: $model.quitOnExit)
+                .accessibilityIdentifier("quit-on-exit")
+            if !model.quitOnExit {
+                SettingsSwitch(tr("Отключать прокси при выходе из Antigravity", "Disconnect proxy when Antigravity quits"), isOn: $model.disconnectOnExit)
+                    .accessibilityIdentifier("disconnect-on-exit")
+            }
         }
         .onChange(of: phase) { _, value in
             if value == .active { status = SMAppService.mainApp.status }

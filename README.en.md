@@ -88,6 +88,10 @@ Your existing profile is called **Default**. It keeps the original preferences a
 
 ## Automation
 
+Enable **Advanced → One-click launch** after connecting your selected profile manually once. Pin SH Gravity Proxy to your Dock and use its icon to open the editor. The launcher checks the route and signature, starts Antigravity and hides its window. Starting the launcher at login also opens the editor. If the launcher window is already open, use the connect button. Open settings from the menu bar. Turning off one-click launch restores the individual options below.
+
+**Quit launcher when Antigravity quits** stops the owned tunnel and quits the launcher after a normal exit of the editor it started. Closing an editor window may leave its process running. The launcher stays open on errors. External SOCKS5 services keep running. Both switches are per profile and excluded from JSON transfer.
+
 These options are independent and off by default. Find them under **Advanced**.
 
 1. **Open launcher at login.** Move the app to Applications first. If macOS requires approval, use **Open Login Items**.

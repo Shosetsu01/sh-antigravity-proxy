@@ -108,7 +108,7 @@ enum LauncherLayoutChecks {
             }
             try withWindow(content: StartupSettings(model: quick).padding(12), size: narrow) { window, host in
                 let viewport = window.contentRect(forFrameRect: window.frame)
-                for id in ["connect-at-startup", "quick-launch", "disconnect-on-exit"] {
+                for id in ["one-click", "quit-on-exit", "connect-at-startup", "quick-launch", "disconnect-on-exit"] {
                     let rect = try frame(of: id, in: host)
                     precondition(viewport.contains(rect))
                 }

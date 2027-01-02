@@ -62,7 +62,7 @@ final class ProfileLibrary {
             model = current
             if root.object(forKey: Self.key) != nil {
                 unavailable = true
-                current.skipStartup()
+                current.disableAutomaticLaunch()
             }
         }
         bindReserve()
@@ -97,7 +97,7 @@ final class ProfileLibrary {
             SavedVPS.defaultsKey, SavedVPS.rememberPasswordKey, "fallbackRouteBindings", "fallbackProxyOrder",
             "sshProfileName", "sshPrivateKeyPath", "localProxyPort", "confirmedLocalProxyPort",
             "probeDomain", "strictBypass", LauncherModel.bypassHostsKey, "connectAtStartup", "hideAfterLaunch",
-            "disconnectOnExit", "quickLaunch", "autoReconnect", "reconnectLimit", "managedEndpoints", "savedManagedProxyKinds"]
+            "oneClick", "quitOnExit", "disconnectOnExit", "quickLaunch", "autoReconnect", "reconnectLimit", "managedEndpoints", "savedManagedProxyKinds"]
         for key in profileKeys { root.removeObject(forKey: key) }
     }
 

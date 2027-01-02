@@ -595,15 +595,24 @@ enum SessionChecks {
         precondition(!first.connectAtStartup && !first.hideAfterLaunch && !first.disconnectOnExit)
         first.mode = .local
         first.localPort = String(port)
-        first.connectAtStartup = true
-        first.hideAfterLaunch = true
-        first.disconnectOnExit = true
-        first.quickLaunch = true
+        precondition(!first.oneClick && !first.quitOnExit)
+        first.oneClick = true
+        first.quitOnExit = true
         await first.runStartup()
         precondition(first.proxyPort == nil && !first.notice.isEmpty)
         await first.connect()
         precondition(first.proxyPort == port)
         first.disconnect()
+        defaults.set(Data("invalid".utf8), forKey: "profileCatalog.v1")
+        let damaged = ProfileLibrary(root: defaults) { _ in
+            LauncherModel(defaults: defaults, healthCheck: { $0 == port }, appURL: appURL)
+        }
+        precondition(damaged.unavailable && damaged.model.oneClick)
+        await damaged.model.runStartup()
+        await damaged.model.reopenFromDock()
+        precondition(!damaged.model.startupPending && damaged.model.proxyPort == nil && !damaged.model.launchedHere)
+        defaults.removeObject(forKey: "profileCatalog.v1")
+        print("Damaged catalog blocks automatic and Dock launch OK")
         let edited = LauncherModel(defaults: defaults, healthCheck: { _ in true }, appURL: appURL)
         edited.localPort = String(port == 1080 ? 1081 : 1080)
         await edited.runStartup()
@@ -612,11 +621,17 @@ enum SessionChecks {
         let heartbeat = folder.appendingPathComponent("fixture-root")
         try Data().write(to: heartbeat, options: .atomic)
         let model = LauncherModel(defaults: defaults, healthCheck: { $0 == port }, appURL: appURL)
+        precondition(model.oneClick && model.quitOnExit && !model.quickLaunch && !model.connectAtStartup)
+        var exits = 0
         var hides = 0
         model.hideLauncher = { hides += 1 }
         defer { model.closeClient(forcePaused: true); model.stopOwnedProxy() }
         let lifecycle = LauncherLifecycle()
         lifecycle.model = model
+        lifecycle.quitLauncher = {
+            precondition(model.proxyPort == nil && !model.keepsLauncherOpen)
+            exits += 1
+        }
         await model.runStartup()
         precondition(model.startupPending && model.proxyPort == nil && hides == 0)
         model.networkDidChange(available: true)
@@ -624,7 +639,9 @@ enum SessionChecks {
             guard let text = try? String(contentsOf: heartbeat, encoding: .utf8), let count = Int(text) else { return false }
             return count > 2 && model.launchedHere
         }
-        precondition(hides == 1 && model.proxyPort == port)
+        await model.runStartup()
+        await model.reopenFromDock()
+        precondition(hides == 1 && model.proxyPort == port && exits == 0)
         model.notice = "SENSITIVE"
         await model.runDiagnostics()
         let result = model.diagnostics.result
@@ -650,7 +667,18 @@ enum SessionChecks {
         await model.runStartup()
         precondition(model.diagnostics.result == nil)
         precondition(model.proxyPort == nil && hides == 1 && ProxyTransport.acceptsLocalSOCKS(port: port))
-        print("Startup, edited profile guard, hide, disconnect and external SOCKS ownership OK")
+        try await eventually("Launcher did not quit after the editor") { exits == 1 }
+        model.quitOnExit = false
+        model.disconnectOnExit = true
+        await model.reopenFromDock()
+        try await eventually("Dock did not reopen editor") { model.launchedHere && hides == 2 }
+        try await Task.sleep(for: .milliseconds(500))
+        model.closeClient()
+        try await eventually("Disconnect without quitting failed") { model.refreshStatus(); return model.proxyPort == nil }
+        precondition(exits == 1)
+        model.oneClick = false
+        precondition(!model.startsAutomatically && !model.offersQuickLaunch)
+        print("One-click startup, edited profile guard, hide, single quit and external SOCKS ownership OK")
     }
 
     private static func testAutomaticReconnect(port: UInt16, appURL: URL) async throws {

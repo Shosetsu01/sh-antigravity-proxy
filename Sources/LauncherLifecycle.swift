@@ -11,11 +11,26 @@ final class LauncherLifecycle: NSObject, NSApplicationDelegate, UNUserNotificati
     weak var model: LauncherModel? {
         didSet {
             guard let model else { return }
+            model.sessionEnded = { [weak self, weak model] clean in
+                Task { @MainActor in
+                    guard let self, let model, self.model === model else { return }
+                    guard clean, model.quitOnExit, !model.updateBlocked,
+                          model.cleanupWarning == nil, self.updates?.installing != true,
+                          NSApp.modalWindow == nil,
+                          !NSApp.windows.contains(where: { $0.attachedSheet != nil }) else {
+                        self.showLauncher()
+                        return
+                    }
+                    self.quitLauncher()
+                }
+            }
             // Login items may open their first window before NWPathMonitor delivers a path.
-            let available = networkAvailable ?? !model.connectAtStartup
+            let available = networkAvailable ?? !model.startsAutomatically
             if model.networkAvailable != available { model.networkDidChange(available: available) }
         }
     }
+    weak var updates: ReleaseCheck?
+    var quitLauncher: () -> Void = { NSApp.terminate(nil) }
     var openLauncher: (() -> Void)?
     private let pathMonitor = NWPathMonitor()
 
@@ -26,6 +41,9 @@ final class LauncherLifecycle: NSObject, NSApplicationDelegate, UNUserNotificati
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showLauncher()
+        if !flag, let model, model.oneClick, updates?.installing != true {
+            Task { await model.reopenFromDock() }
+        }
         return false
     }
 
